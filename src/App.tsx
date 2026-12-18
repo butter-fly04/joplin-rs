@@ -19,6 +19,7 @@ import type {
   Folder,
   Note,
   NoteSummary,
+  OutlineTarget,
   PdfHeading,
   RenderedNote,
   Selection,
@@ -105,6 +106,41 @@ export default function App() {
   const [rendered, setRendered] = useState<RenderedNote | null>(null);
   // 打字机（WYSIWYG）是默认视图；源码是开关的「打开」状态。
   const [viewMode, setViewMode] = useState<ViewMode>("wysiwyg");
+  // 章节大纲抽屉：鼠标移到标题左侧的图标上时滑出，停在图标或大纲区域内
+  // 保持显示（点击大纲条目也不收起），移出后延迟一小段时间再收起。
+  const [outlineOpen, setOutlineOpen] = useState(false);
+  const outlineCloseTimer = useRef<number | null>(null);
+  // True while the pointer is inside the drawer. Clicking a heading moves
+  // focus to the editor; the drawer must still stay open under the pointer.
+  const outlineHovered = useRef(false);
+  const openOutline = () => {
+    if (outlineCloseTimer.current !== null) {
+      window.clearTimeout(outlineCloseTimer.current);
+      outlineCloseTimer.current = null;
+    }
+    setOutlineOpen(true);
+  };
+  const closeOutlineSoon = (delay = 160) => {
+    if (outlineCloseTimer.current !== null) {
+      window.clearTimeout(outlineCloseTimer.current);
+    }
+    outlineCloseTimer.current = window.setTimeout(() => {
+      outlineCloseTimer.current = null;
+      setOutlineOpen(false);
+    }, delay);
+  };
+  useEffect(
+    () => () => {
+      if (outlineCloseTimer.current !== null) {
+        window.clearTimeout(outlineCloseTimer.current);
+      }
+    },
+    [],
+  );
+  const [outlineTarget, setOutlineTarget] = useState<OutlineTarget | null>(
+    null,
+  );
+  const outlineNonce = useRef(0);
   const [searchInput, setSearchInput] = useState("");
   const [status, setStatus] = useState<SaveStatus>("saved");
   const [error, setError] = useState<string | null>(null);
@@ -1059,11 +1095,105 @@ export default function App() {
             )}
           </div>
 
+          {activeNote && (
+            <aside
+              className={`editor-outline ${outlineOpen ? "open" : ""}`}
+              aria-label="章节大纲"
+              aria-hidden={!outlineOpen}
+              onMouseEnter={() => {
+                outlineHovered.current = true;
+                openOutline();
+              }}
+              onMouseLeave={() => {
+                outlineHovered.current = false;
+                closeOutlineSoon(80);
+              }}
+              onFocus={openOutline}
+              onBlur={(e) => {
+                if (
+                  !outlineHovered.current &&
+                  !e.currentTarget.contains(e.relatedTarget as Node | null)
+                ) {
+                  closeOutlineSoon();
+                }
+              }}
+            >
+              <div className="editor-outline-title">大纲</div>
+              {rendered?.outline.length ? (
+                <div className="editor-outline-list">
+                  {rendered.outline.map((item, index) => (
+                    <button
+                      key={item.anchor}
+                      type="button"
+                      className={`editor-outline-item level-${item.level}`}
+                      title={item.text}
+                      onClick={() => {
+                        if (trashMode) {
+                          document
+                            .querySelector(`.preview-pane [id="${item.anchor}"]`)
+                            ?.scrollIntoView({
+                              behavior: "smooth",
+                              block: "start",
+                            });
+                          return;
+                        }
+                        outlineNonce.current += 1;
+                        setOutlineTarget({
+                          index,
+                          anchor: item.anchor,
+                          nonce: outlineNonce.current,
+                        });
+                      }}
+                    >
+                      {item.text || "（无标题）"}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <div className="editor-outline-empty">这篇笔记没有章节标题</div>
+              )}
+            </aside>
+          )}
+
           <div
             className={`editor-body ${
               trashMode ? "mode-preview" : `mode-${viewMode}`
             }`}
           >
+            {/* Outline trigger floats at the top-left of the note body. The
+                drawer opens from that same corner and covers the icon, so it
+                reads as the icon expanding into the panel. */}
+            {activeNote && (
+              <button
+                type="button"
+                className={`outline-toggle ${outlineOpen ? "active" : ""}`}
+                aria-expanded={outlineOpen}
+                aria-label="章节大纲"
+                title="章节大纲"
+                onMouseEnter={openOutline}
+                onMouseLeave={() => closeOutlineSoon()}
+                onFocus={openOutline}
+                onBlur={() => {
+                  if (!outlineHovered.current) closeOutlineSoon();
+                }}
+                onClick={openOutline}
+              >
+                <svg
+                  viewBox="0 0 16 16"
+                  width="15"
+                  height="15"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <rect x="1.9" y="2.4" width="12.2" height="11.2" rx="2.6" />
+                  <path d="M5.1 5.4v5.2" />
+                </svg>
+              </button>
+            )}
             {trashMode && (
               <div className="pane preview-pane">
                 <NotePreview
@@ -1080,6 +1210,7 @@ export default function App() {
                   <MarkdownEditor
                     key={activeNote.id}
                     value={activeNote.body}
+                    outlineTarget={outlineTarget}
                     onChange={(body) => onDraftChange({ body })}
                     onError={setError}
                   />
@@ -1094,6 +1225,7 @@ export default function App() {
                   <WysiwygEditor
                     key={activeNote.id}
                     value={activeNote.body}
+                    outlineTarget={outlineTarget}
                     onChange={(body) => onDraftChange({ body })}
                     onOpenNote={(id) => void openNote(id)}
                     onFallback={() => setViewMode("source")}

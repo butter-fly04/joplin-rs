@@ -1,17 +1,38 @@
 import { useEffect, useRef } from "react";
 import { EditorState, type Extension } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
-import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
+import {
+  HighlightStyle,
+  syntaxHighlighting,
+  syntaxTree,
+} from "@codemirror/language";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { languages } from "@codemirror/language-data";
 import { tags as t } from "@lezer/highlight";
 import { basicSetup } from "codemirror";
 import { createResourceFromFile, imageFilesFrom } from "../attachments";
+import type { OutlineTarget } from "../types";
 
 interface Props {
   value: string;
   onChange: (next: string) => void;
   onError?: (message: string) => void;
+  outlineTarget?: OutlineTarget | null;
+}
+
+/** Start offsets of every Markdown heading in document order, read from the
+ *  Lezer syntax tree (so fenced code blocks and setext headings are handled
+ *  the same way the preview's outline sees them). */
+function headingOffsets(state: EditorState): number[] {
+  const offsets: number[] = [];
+  syntaxTree(state).iterate({
+    enter: (node) => {
+      if (/^(?:ATX|Setext)Heading[1-6]$/.test(node.name)) {
+        offsets.push(node.from);
+      }
+    },
+  });
+  return offsets;
 }
 
 /**
@@ -153,8 +174,14 @@ const editorTheme = EditorView.theme(
  * The parent gives this component a `key={note.id}` so a note switch simply
  * remounts the editor. No fragile bidirectional document synchronization.
  */
-export default function MarkdownEditor({ value, onChange, onError }: Props) {
+export default function MarkdownEditor({
+  value,
+  onChange,
+  onError,
+  outlineTarget,
+}: Props) {
   const host = useRef<HTMLDivElement>(null);
+  const viewRef = useRef<EditorView | null>(null);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
   const onErrorRef = useRef(onError);
@@ -221,8 +248,26 @@ export default function MarkdownEditor({ value, onChange, onError }: Props) {
       }),
       parent: host.current,
     });
-    return () => view.destroy();
+    viewRef.current = view;
+    return () => {
+      viewRef.current = null;
+      view.destroy();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Outline click: move the caret to the heading and bring it to the top.
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view || !outlineTarget) return;
+    const pos = headingOffsets(view.state)[outlineTarget.index];
+    if (pos === undefined) return;
+    view.dispatch({
+      selection: { anchor: pos },
+      effects: EditorView.scrollIntoView(pos, { y: "start" }),
+    });
+    view.focus();
+  }, [outlineTarget]);
+
   return <div className="cm-host" ref={host} />;
 }

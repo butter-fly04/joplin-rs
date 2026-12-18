@@ -31,6 +31,7 @@ import { Decoration, DecorationSet } from "@milkdown/kit/prose/view";
 import { $prose } from "@milkdown/kit/utils";
 import { api } from "../api";
 import { createResourceFromFile, resourceDataUrl } from "../attachments";
+import type { OutlineTarget } from "../types";
 
 /** Fenced code blocks are CodeMirror instances, and Crepe ships them unthemed:
  *  the tokens fall back to a dark-editor palette that is unreadable on the
@@ -79,6 +80,7 @@ interface Props {
   onOpenNote: (id: string) => void;
   onFallback: () => void;
   onError: (message: string) => void;
+  outlineTarget?: OutlineTarget | null;
 }
 
 const JOPLIN_LINK = /^:\/([0-9a-fA-F]{32})$/;
@@ -520,6 +522,7 @@ export default function WysiwygEditor({
   onOpenNote,
   onFallback,
   onError,
+  outlineTarget,
 }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const onChangeRef = useRef(onChange);
@@ -739,6 +742,20 @@ export default function WysiwygEditor({
     // Remounted by key when the note changes, exactly like MarkdownEditor.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Outline click: headings render in document order, so the nth heading in
+  // the editor is the nth entry of the preview outline.
+  useEffect(() => {
+    const el = host.current;
+    if (!el || !outlineTarget) return;
+    const headings = el.querySelectorAll(
+      ".ProseMirror h1, .ProseMirror h2, .ProseMirror h3, .ProseMirror h4, .ProseMirror h5, .ProseMirror h6",
+    );
+    headings[outlineTarget.index]?.scrollIntoView({
+      behavior: "smooth",
+      block: "start",
+    });
+  }, [outlineTarget]);
 
   return (
     <div className="wysiwyg-wrap">

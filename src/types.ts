@@ -48,6 +48,15 @@ export interface OutlineItem {
   anchor: string;
 }
 
+/** One click on the outline panel: `index` is the heading's position among all
+ *  headings in document order, `nonce` makes repeated clicks on the same item
+ *  distinct so the editor scrolls again. */
+export interface OutlineTarget {
+  index: number;
+  anchor: string;
+  nonce: number;
+}
+
 export interface RenderedNote {
   html: string;
   wordCount: number;
