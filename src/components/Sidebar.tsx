@@ -9,7 +9,7 @@ interface Props {
   totalNotes: number;
   /** Number of soft-deleted notes, shown as the recycle-bin badge. */
   trashCount: number;
-  /** Right-click on the bin entry under 笔记本 opens its context menu. */
+  /** Right-click on the bin entry under Notebooks opens its context menu. */
   onTrashContext: (x: number, y: number) => void;
   syncConfigured: boolean;
   syncBusy: boolean;
@@ -42,7 +42,7 @@ function buildTree(folders: Folder[]): TreeNode[] {
     else roots.push(node);
   }
   const sort = (list: TreeNode[], depth: number) => {
-    list.sort((a, b) => a.title.localeCompare(b.title, "zh-CN"));
+    list.sort((a, b) => a.title.localeCompare(b.title, "en"));
     for (const node of list) {
       node.depth = depth;
       sort(node.children, depth + 1);
@@ -181,15 +181,15 @@ export default function Sidebar({
           onClick={() => onSelect({ kind: "all" })}
         >
           <span className="nav-icon">▤</span>
-          <span>全部笔记</span>
+          <span>All notes</span>
           <span className="nav-count">{totalNotes}</span>
         </button>
 
         <div className="section-head">
-          <span>笔记本</span>
+          <span>Notebooks</span>
           <button
             className="icon-btn"
-            title="新建顶层笔记本"
+            title="Create a top-level notebook"
             onClick={() => onNewFolder("")}
           >
             ＋
@@ -249,9 +249,9 @@ export default function Sidebar({
           );
         })}
 
-        {/* The bin is a child of the 笔记本 section (one level under its
+        {/* The bin is a child of the notebook section (one level under its
             heading), not a separate bottom bar: it scrolls together with the
-            notebook tree. Right-click still offers 清空回收站. */}
+            notebook tree. Right-click still offers Empty Trash. */}
         <button
           className={`nav-item trash-item ${
             selection.kind === "trash" ? "active" : ""
@@ -261,17 +261,17 @@ export default function Sidebar({
             e.preventDefault();
             onTrashContext(e.clientX, e.clientY);
           }}
-          title="查看已删除的笔记 · 右键可清空回收站"
+          title="View deleted notes · Right-click to empty trash"
         >
           <span className="nav-icon" aria-hidden="true">🗑︎</span>
-          <span className="nav-label">回收站</span>
+          <span className="nav-label">Trash</span>
           {trashCount > 0 && <span className="nav-count">{trashCount}</span>}
         </button>
 
         {tags.length > 0 && (
           <>
             <div className="section-head">
-              <span>标签</span>
+              <span>Tags</span>
             </div>
             {tags.map((tag) => (
               <button
@@ -308,12 +308,12 @@ export default function Sidebar({
             }}
             title={
               syncConfigured
-                ? `${syncTitle} · 点击立即同步，右键打开同步设置`
-                : "尚未配置 WebDAV，点击填写同步设置"
+                ? `${syncTitle} · Click to sync now, right-click for sync settings`
+                : "WebDAV is not configured · Click to set up sync"
             }
           >
             <RefreshIcon />
-            {syncBusy ? "同步中" : "同步"}
+            {syncBusy ? "Syncing" : "Sync"}
           </button>
           <SyncTicker text={syncFeed} />
         </div>

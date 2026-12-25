@@ -357,7 +357,7 @@ async fn render_pdf(
 ) -> Result<()> {
     tauri::async_runtime::spawn_blocking(move || crate::print::export(&window, &target))
         .await
-        .map_err(|e| Error::msg(format!("导出任务异常: {e}")))?
+        .map_err(|e| Error::msg(format!("PDF export task failed: {e}")))?
 }
 
 #[cfg(target_os = "macos")]
@@ -370,7 +370,7 @@ async fn render_pdf(
         crate::print_macos::export(&window, &target, size)
     })
     .await
-    .map_err(|e| Error::msg(format!("导出任务异常: {e}")))?
+    .map_err(|e| Error::msg(format!("PDF export task failed: {e}")))?
 }
 
 #[cfg(not(any(windows, target_os = "macos")))]
@@ -379,7 +379,7 @@ async fn render_pdf(
     _target: String,
     _size: Option<(f64, f64)>,
 ) -> Result<()> {
-    Err(Error::msg("当前平台暂不支持导出 PDF"))
+    Err(Error::msg("PDF export is not supported on this platform"))
 }
 
 #[tauri::command]
@@ -434,7 +434,7 @@ pub fn app_quit(app: tauri::AppHandle) {
 #[tauri::command]
 pub fn read_resource(state: State<'_, AppState>, id: String) -> Result<ResourceData> {
     if id.len() != 32 || !id.bytes().all(|b| b.is_ascii_hexdigit()) {
-        return Err(Error::msg("非法的资源 ID"));
+        return Err(Error::msg("Invalid resource ID"));
     }
     let mime = state.with_db(|db| db.resource_mime(&id))?;
     let ext = state.resource_ext.read().get(&id).cloned().unwrap_or_default();
@@ -465,7 +465,7 @@ pub fn read_resource(state: State<'_, AppState>, id: String) -> Result<ResourceD
     }
     let path = found.ok_or_else(|| {
         Error::msg(format!(
-            "附件 {id} 还没有下载到本地，先执行一次 WebDAV 同步"
+            "Attachment {id} has not been downloaded yet. Run a WebDAV sync first."
         ))
     })?;
     let bytes = fs::read(&path)?;
@@ -537,7 +537,7 @@ pub fn create_resource(
 ) -> Result<CreatedResource> {
     let bytes = base64_decode(&base64)?;
     if bytes.is_empty() {
-        return Err(Error::msg("附件内容为空"));
+        return Err(Error::msg("Attachment is empty"));
     }
     let mut mime = mime.trim().to_ascii_lowercase();
     if mime.is_empty() || mime == "application/octet-stream" {

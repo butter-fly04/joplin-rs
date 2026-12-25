@@ -87,19 +87,19 @@ export default function PrintSheet({ job, onReady }: Props) {
   // export would be filed as "Joplin RS". Restored on unmount.
   useEffect(() => {
     const previous = document.title;
-    document.title = job.title.trim() || "无标题笔记";
+    document.title = job.title.trim() || "Untitled note";
     return () => {
       document.title = previous;
     };
   }, [job.title]);
 
   return createPortal(
-    <div className="print-sheet" role="document" aria-label="PDF 导出预览">
+    <div className="print-sheet" role="document" aria-label="PDF export preview">
       <div className="print-paper">
         <header className="print-head">
           <h1 id={TITLE_ANCHOR}>
             <a className="print-anchor" href={`#${TITLE_ANCHOR}`}>
-              {job.title || "无标题笔记"}
+              {job.title || "Untitled note"}
             </a>
           </h1>
           <div className="print-meta">
@@ -116,10 +116,10 @@ export default function PrintSheet({ job, onReady }: Props) {
                   strokeLinejoin="round"
                 />
               </svg>
-              {job.folder || "未归入笔记本"}
+              {job.folder || "No notebook"}
             </span>
             <span className="print-meta-sep">·</span>
-            <span>更新于 {job.updatedLabel}</span>
+            <span>Updated {job.updatedLabel}</span>
             {job.tags.length > 0 && (
               <>
                 <span className="print-meta-sep">·</span>

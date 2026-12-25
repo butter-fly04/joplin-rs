@@ -13,18 +13,18 @@ interface Props {
 }
 
 function formatTime(ts: number): string {
-  if (!ts) return "尚未同步";
-  return new Date(ts).toLocaleString("zh-CN");
+  if (!ts) return "Never synced";
+  return new Date(ts).toLocaleString("en-US");
 }
 
 /** Detail behind the deletion count: which side actually dropped the items. */
 function deleteDetail(result: SyncResult): string {
   const parts: string[] = [];
   if (result.deletedRemote > 0) {
-    parts.push(`本机删除、已同步到服务器 ${result.deletedRemote} 项`);
+    parts.push(`${result.deletedRemote} item(s) deleted locally and synced to the server`);
   }
   if (result.deletedLocal > 0) {
-    parts.push(`服务器端已删除、本地同步移除 ${result.deletedLocal} 项`);
+    parts.push(`${result.deletedLocal} item(s) deleted on the server and removed locally`);
   }
   return parts.join("；");
 }
@@ -68,7 +68,7 @@ export default function SyncDialog({
     if (!config) return false;
     try {
       await api.syncSetConfig(config);
-      setNotice("配置已保存");
+      setNotice("Settings saved");
       onSaved();
       return true;
     } catch (e) {
@@ -103,21 +103,22 @@ export default function SyncDialog({
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal sync-dialog" onClick={(e) => e.stopPropagation()}>
         <div className="sync-head">
-          <h2>同步设置 · WebDAV</h2>
-          <button className="icon-btn" onClick={onClose} title="关闭">
+          <h2>Sync settings · WebDAV</h2>
+          <button className="icon-btn" onClick={onClose} title="Close">
             ×
           </button>
         </div>
 
         <p className="sync-hint">
-          与官方 Joplin 客户端使用同一个 WebDAV 目录。本应用只从这里读取数据：
-          全部笔记、笔记本、标签与附件都由同步下载，不读取本机 Joplin 的任何文件。
+          Use the same WebDAV directory as the official Joplin client. This app
+          reads data only from here: notes, notebooks, tags, and attachments are
+          downloaded through sync. It does not read any files from your local Joplin installation.
         </p>
 
         {config ? (
           <div className="sync-form">
             <label>
-              <span>WebDAV 地址</span>
+              <span>WebDAV URL</span>
               <input
                 value={config.url}
                 placeholder="https://example.com/remote.php/dav/files/user/Joplin/"
@@ -126,18 +127,18 @@ export default function SyncDialog({
             </label>
             <div className="sync-row">
               <label>
-                <span>用户名</span>
+                <span>Username</span>
                 <input
                   value={config.username}
                   onChange={(e) => patch({ username: e.target.value })}
                 />
               </label>
               <label>
-                <span>密码</span>
+                <span>Password</span>
                 <input
                   type="password"
                   value={config.password}
-                  placeholder="WebDAV 密码"
+                  placeholder="WebDAV password"
                   onChange={(e) => patch({ password: e.target.value })}
                 />
               </label>
@@ -149,10 +150,10 @@ export default function SyncDialog({
                   checked={config.autoSync}
                   onChange={(e) => patch({ autoSync: e.target.checked })}
                 />
-                <span>自动同步</span>
+                <span>Automatic sync</span>
               </label>
               <label className="check inline-number">
-                <span>间隔</span>
+                <span>Interval</span>
                 <input
                   type="number"
                   min={1}
@@ -162,7 +163,7 @@ export default function SyncDialog({
                     patch({ intervalMinutes: Number(e.target.value) || 1 })
                   }
                 />
-                <span>分钟</span>
+                <span>minutes</span>
               </label>
               <label className="check">
                 <input
@@ -172,16 +173,16 @@ export default function SyncDialog({
                     patch({ allowInvalidCerts: e.target.checked })
                   }
                 />
-                <span>允许自签名证书</span>
+                <span>Allow self-signed certificates</span>
               </label>
             </div>
             <div className="sync-meta">
-              上次同步：{formatTime(config.lastSyncAt)}
+              Last sync: {formatTime(config.lastSyncAt)}
               {config.lastMessage ? ` · ${config.lastMessage}` : ""}
             </div>
           </div>
         ) : (
-          <div className="sync-loading">正在读取同步配置…</div>
+          <div className="sync-loading">Loading sync settings…</div>
         )}
 
         {(notice || localError || error) && (
@@ -193,7 +194,7 @@ export default function SyncDialog({
         {busy && (
           <div className="sync-progress">
             <div className="sync-progress-label">
-              {progress?.message ?? "正在同步…"}
+              {progress?.message ?? "Syncing…"}
             </div>
             {progress && progress.total > 0 && (
               <div className="sync-bar">
@@ -212,38 +213,39 @@ export default function SyncDialog({
 
         {result && !busy && (
           <div className="sync-result">
-            <strong>{result.dryRun ? "预演结果" : "同步结果"}</strong>
+            <strong>{result.dryRun ? "Preview results" : "Sync results"}</strong>
             <div>
-              下载 {result.downloaded} · 上传 {result.uploaded} · 跳过{" "}
-              {result.skipped} · 本地删除 {result.deletedLocal} · 远端删除{" "}
+              Downloaded {result.downloaded} · Uploaded {result.uploaded} · Skipped{" "}
+              {result.skipped} · Deleted locally {result.deletedLocal} · Deleted remotely{" "}
               {result.deletedRemote}
             </div>
             <div>
-              远端条目 {result.remoteItems} · 本地条目 {result.localItems} ·
-              附件 ↓{result.resourcesDown} ↑{result.resourcesUp}
+              Remote items {result.remoteItems} · Local items {result.localItems} ·
+              Attachments ↓{result.resourcesDown} ↑{result.resourcesUp}
             </div>
             {(result.deletedLocal > 0 || result.deletedRemote > 0) && (
               <div className="sync-deleted">
-                {`本次删除 ${result.deletedLocal + result.deletedRemote} 项：${deleteDetail(result)}`}
+                {`${result.deletedLocal + result.deletedRemote} item(s) deleted in this sync: ${deleteDetail(result)}`}
               </div>
             )}
             {result.unsupported > 0 && (
               <div className="sync-ignored">
-                忽略 {result.unsupported} 个本应用不支持的远端条目（Joplin 修订历史等）。
-                这些文件在服务器上保持原样，不会被下载、修改或删除。
+                Ignored {result.unsupported} unsupported remote item(s) (such as Joplin revision history).
+                These files remain unchanged on the server and are not downloaded, modified, or deleted.
               </div>
             )}
             {result.conflicts > 0 && (
               <div className="sync-conflicts">
                 <div>
-                  ⚠ {result.conflicts} 篇笔记在两端都被修改过：较新的一份保留原笔记，
-                  另一份已存为「…（冲突副本 时间）」并同步到服务器，两份内容都没有丢失。
+                  ⚠ {result.conflicts} note(s) were edited on both sides. The newer version
+                  was kept as the original; the other was saved as a timestamped conflict copy
+                  and synced to the server. Neither version was lost.
                 </div>
                 {result.conflictNotes.slice(0, 5).map((n, i) => (
                   <div key={i}>· {n}</div>
                 ))}
                 {result.conflictNotes.length > 5 && (
-                  <div>… 另有 {result.conflictNotes.length - 5} 条</div>
+                  <div>… and {result.conflictNotes.length - 5} more</div>
                 )}
               </div>
             )}
@@ -254,7 +256,7 @@ export default function SyncDialog({
                   <div key={i}>⚠ {e}</div>
                 ))}
                 {result.errors.length > 5 && (
-                  <div>… 另有 {result.errors.length - 5} 条</div>
+                  <div>… and {result.errors.length - 5} more</div>
                 )}
               </div>
             )}
@@ -267,10 +269,10 @@ export default function SyncDialog({
             disabled={testing || !config}
             onClick={() => void test()}
           >
-            {testing ? "测试中…" : "测试连接"}
+            {testing ? "Testing…" : "Test connection"}
           </button>
           <button className="ghost-btn" onClick={() => void save()}>
-            保存
+            Save
           </button>
           <span className="spacer" />
           <button
@@ -278,25 +280,26 @@ export default function SyncDialog({
             disabled={busy}
             onClick={() => void sync(true)}
           >
-            预演（不写入）
+            Preview (no changes)
           </button>
           <button
             className="primary-btn"
             disabled={busy}
             onClick={() => void sync(false)}
           >
-            {busy ? "同步中…" : "立即同步"}
+            {busy ? "Syncing…" : "Sync now"}
           </button>
         </div>
 
         <p className="sync-footnote">
-          密码以明文保存在本应用的 sync.json（仅当前用户目录可读）。首次建议先「预演」查看将上传/下载的数量，再执行同步。
+          The password is stored in plain text in this app's sync.json (readable only by your user).
+          For the first sync, use Preview to review the number of items to upload and download before syncing.
         </p>
 
         <div className="sync-datadir">
-          <span>应用数据目录</span>
-          <code>{dataDir ?? "读取中…"}</code>
-          <small>配置、数据库、附件与日志均存放于此；可用 JOPLIN_RS_DATA_DIR 覆盖。</small>
+          <span>App data directory</span>
+          <code>{dataDir ?? "Loading…"}</code>
+          <small>Settings, database, attachments, and logs are stored here. Override with JOPLIN_RS_DATA_DIR.</small>
         </div>
       </div>
     </div>

@@ -57,7 +57,7 @@ export default function NotePreview({ rendered, onOpenNote }: Props) {
           img.src = url;
         })
         .catch(() => {
-          if (alive) img.alt = "附件加载失败";
+          if (alive) img.alt = "Failed to load attachment";
         });
     }
     return () => {
@@ -86,14 +86,14 @@ export default function NotePreview({ rendered, onOpenNote }: Props) {
   };
 
   if (!rendered) {
-    return <div className="preview-empty">选择一篇笔记开始阅读</div>;
+    return <div className="preview-empty">Select a note to start reading</div>;
   }
 
   return (
     <div className="preview-scroll" ref={root}>
       {rendered.outline.length > 3 && (
         <aside className="outline">
-          <div className="outline-title">目录</div>
+          <div className="outline-title">Contents</div>
           {rendered.outline.map((item) => (
             <button
               key={item.anchor}

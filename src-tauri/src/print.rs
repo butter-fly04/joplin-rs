@@ -50,12 +50,12 @@ pub fn export(window: &WebviewWindow, path: &str) -> Result<()> {
                 let _ = post.send(Err(msg));
             }
         })
-        .map_err(|e| Error::msg(format!("无法访问窗口的 WebView: {e}")))?;
+        .map_err(|e| Error::msg(format!("Failed to access the window's WebView: {e}")))?;
 
     match rx.recv_timeout(WRITE_TIMEOUT) {
         Ok(Ok(())) => Ok(()),
         Ok(Err(msg)) => Err(Error::msg(msg)),
-        Err(_) => Err(Error::msg("导出超时：WebView2 没有在 120 秒内完成 PDF 渲染")),
+        Err(_) => Err(Error::msg("PDF export timed out: WebView2 did not finish rendering within 120 seconds")),
     }
 }
 
@@ -68,16 +68,16 @@ fn start(
 ) -> std::result::Result<(), String> {
     let controller = platform.controller();
     let core = unsafe { controller.CoreWebView2() }
-        .map_err(|e| format!("拿不到 CoreWebView2: {e}"))?;
+        .map_err(|e| format!("Could not get CoreWebView2: {e}"))?;
     let print: ICoreWebView2_7 = core
         .cast()
-        .map_err(|e| format!("当前 WebView2 运行时版本不支持 PrintToPdf: {e}"))?;
+        .map_err(|e| format!("This WebView2 runtime does not support PrintToPdf: {e}"))?;
     let environment: ICoreWebView2Environment6 = platform
         .environment()
         .cast()
-        .map_err(|e| format!("当前 WebView2 运行时没有打印设置接口: {e}"))?;
+        .map_err(|e| format!("This WebView2 runtime does not provide the print settings interface: {e}"))?;
     let settings = unsafe { environment.CreatePrintSettings() }
-        .map_err(|e| format!("创建打印设置失败: {e}"))?;
+        .map_err(|e| format!("Failed to create print settings: {e}"))?;
 
     unsafe {
         // Failures here only cost a default margin; the page is still printable.
@@ -97,9 +97,9 @@ fn start(
 
     let handler = PrintToPdfCompletedHandler::create(Box::new(move |code, ok| {
         let outcome = match (code, ok) {
-            (Err(e), _) => Err(format!("PDF 渲染失败: {e}")),
+            (Err(e), _) => Err(format!("PDF rendering failed: {e}")),
             (Ok(()), true) => Ok(()),
-            (Ok(()), false) => Err("PDF 渲染失败：WebView2 报告未成功".to_string()),
+            (Ok(()), false) => Err("PDF rendering failed: WebView2 reported an unsuccessful result".to_string()),
         };
         let _ = done.send(outcome);
         Ok(())
@@ -107,5 +107,5 @@ fn start(
 
     let target = HSTRING::from(path);
     unsafe { print.PrintToPdf(&target, &settings, &handler) }
-        .map_err(|e| format!("启动 PDF 渲染失败: {e}"))
+        .map_err(|e| format!("Failed to start PDF rendering: {e}"))
 }

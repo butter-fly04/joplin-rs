@@ -40,7 +40,7 @@ function fileToBase64(file: File): Promise<string> {
       const comma = url.indexOf(",");
       resolve(comma >= 0 ? url.slice(comma + 1) : url);
     };
-    reader.onerror = () => reject(reader.error ?? new Error("读取图片失败"));
+    reader.onerror = () => reject(reader.error ?? new Error("Failed to read image"));
     reader.readAsDataURL(file);
   });
 }

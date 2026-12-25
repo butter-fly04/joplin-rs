@@ -64,7 +64,7 @@ pub fn run() {
     let app_state = match AppState::init() {
         Ok(s) => s,
         Err(e) => {
-            eprintln!("[joplin-rs] profile 初始化失败（可在界面中重新指定）: {e}");
+            eprintln!("[joplin-rs] profile initialization failed (you can choose another in the app): {e}");
             AppState::fallback(&e)
         }
     };
@@ -110,38 +110,38 @@ pub fn run() {
                     let new_note = MenuItem::with_id(
                         m,
                         "file_new_note",
-                        "新建笔记",
+                        "New note",
                         true,
                         None::<&str>,
                     )?;
 
                     // View > Mode: raw Markdown source and the WYSIWYG editor.
-                    // The WYSIWYG entry is labelled "打字机" in the UI, but the
+                    // The WYSIWYG entry is labelled "WYSIWYG" in the UI, but the
                     // action id stays `view_wysiwyg` so the behaviour is the
                     // same one the frontend already handles.
                     let view_source =
-                        MenuItem::with_id(m, "view_source", "源码", true, None::<&str>)?;
+                        MenuItem::with_id(m, "view_source", "Source", true, None::<&str>)?;
                     let view_wysiwyg =
-                        MenuItem::with_id(m, "view_wysiwyg", "打字机", true, None::<&str>)?;
+                        MenuItem::with_id(m, "view_wysiwyg", "WYSIWYG", true, None::<&str>)?;
 
                     let sync_now = MenuItem::with_id(
                         m,
                         "tools_sync_now",
-                        "立即同步",
+                        "Sync now",
                         true,
                         None::<&str>,
                     )?;
                     let sync_preview = MenuItem::with_id(
                         m,
                         "tools_sync_preview",
-                        "同步预演（不写入）",
+                        "Preview sync (no changes)",
                         true,
                         None::<&str>,
                     )?;
                     let sync_settings = MenuItem::with_id(
                         m,
                         "tools_sync_settings",
-                        "同步设置…",
+                        "Sync settings…",
                         true,
                         None::<&str>,
                     )?;
@@ -151,19 +151,19 @@ pub fn run() {
                     let sep = PredefinedMenuItem::separator(m)?;
                     let tools_menu = Submenu::with_items(
                         m,
-                        "工具",
+                        "Tools",
                         true,
                         &[&sync_now, &sync_preview, &sep, &sync_settings],
                     )?;
 
                     let about =
-                        MenuItem::with_id(m, "help_about", "关于 Joplin RS", true, None::<&str>)?;
+                        MenuItem::with_id(m, "help_about", "About Joplin RS", true, None::<&str>)?;
 
                     #[cfg(target_os = "macos")]
                     let menu = {
                         // macOS: the first submenu is the app menu (shown as
                         // "Joplin RS" next to the Apple icon). AppKit expects
-                        // About and Quit to live there, not under 文件/帮助.
+                        // About and Quit to live there, not under File/Help.
                         // Keep our own ids so the existing frontend handlers
                         // still drive the custom About dialog and clean exit.
                         let app_sep1 = PredefinedMenuItem::separator(m)?;
@@ -172,7 +172,7 @@ pub fn run() {
                         let quit = MenuItem::with_id(
                             m,
                             "file_quit",
-                            "退出 Joplin RS",
+                            "Quit Joplin RS",
                             true,
                             None::<&str>,
                         )?;
@@ -182,9 +182,9 @@ pub fn run() {
                             true,
                             &[&about, &app_sep1, &services, &app_sep2, &quit],
                         )?;
-                        let file_menu = Submenu::with_items(m, "文件", true, &[&new_note])?;
+                        let file_menu = Submenu::with_items(m, "File", true, &[&new_note])?;
                         let view_menu =
-                            Submenu::with_items(m, "视图", true, &[&view_source, &view_wysiwyg])?;
+                            Submenu::with_items(m, "View", true, &[&view_source, &view_wysiwyg])?;
                         Menu::with_items(
                             m,
                             &[&app_menu, &file_menu, &view_menu, &tools_menu],
@@ -196,25 +196,25 @@ pub fn run() {
                         let quit = MenuItem::with_id(
                             m,
                             "file_quit",
-                            "退出(&Q)",
+                            "Quit",
                             true,
                             None::<&str>,
                         )?;
                         let file_sep = PredefinedMenuItem::separator(m)?;
                         let file_menu = Submenu::with_items(
                             m,
-                            "文件(&F)",
+                            "File",
                             true,
                             &[&new_note, &file_sep, &quit],
                         )?;
                         let view_menu = Submenu::with_items(
                             m,
-                            "视图(&V)",
+                            "View",
                             true,
                             &[&view_source, &view_wysiwyg],
                         )?;
                         let help_menu =
-                            Submenu::with_items(m, "帮助(&H)", true, &[&about])?;
+                            Submenu::with_items(m, "Help", true, &[&about])?;
                         Menu::with_items(
                             m,
                             &[&file_menu, &view_menu, &tools_menu, &help_menu],
@@ -230,9 +230,9 @@ pub fn run() {
                     startup_log(&format!("native menu unavailable: {e}"));
                 } else {
                     #[cfg(target_os = "macos")]
-                    startup_log("native menu installed (Joplin RS / 文件 / 视图 / 工具)");
+                    startup_log("native menu installed (Joplin RS / File / View / Tools)");
                     #[cfg(not(target_os = "macos"))]
-                    startup_log("native menu installed (文件 / 视图 / 工具 / 帮助)");
+                    startup_log("native menu installed (File / View / Tools / Help)");
                 }
             } else {
                 startup_log("main webview window not found in setup");

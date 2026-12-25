@@ -102,8 +102,8 @@ fn unsupported_note(count: usize, types: &BTreeMap<i64, usize>) -> String {
         .iter()
         .map(|(t, n)| format!("type_={t}×{n}"))
         .collect::<Vec<_>>()
-        .join("、");
-    format!("；忽略 {count} 个不支持的条目（{detail}，远端文件保持不变）")
+        .join(", ");
+    format!("; Ignored {count} unsupported item(s) ({detail}; remote files are unchanged)")
 }
 
 fn emit(app: &AppHandle, phase: &str, current: usize, total: usize, message: impl Into<String>) {
@@ -172,12 +172,12 @@ where
 fn table_columns(conn: &Connection, table: &str) -> Result<Vec<String>> {
     let mut stmt = conn
         .prepare(&format!("PRAGMA table_info({table})"))
-        .map_err(|e| err(format!("读取 {table} 表结构失败: {e}")))?;
+        .map_err(|e| err(format!("Failed to read {table} table schema: {e}")))?;
     let cols = stmt
         .query_map([], |r| r.get::<_, String>(1))
-        .map_err(|e| err(format!("读取 {table} 表结构失败: {e}")))?
+        .map_err(|e| err(format!("Failed to read {table} table schema: {e}")))?
         .collect::<std::result::Result<Vec<_>, _>>()
-        .map_err(|e| err(format!("读取 {table} 表结构失败: {e}")))?;
+        .map_err(|e| err(format!("Failed to read {table} table schema: {e}")))?;
     Ok(cols)
 }
 
@@ -185,7 +185,7 @@ fn table_columns(conn: &Connection, table: &str) -> Result<Vec<String>> {
 fn required_columns(conn: &Connection, table: &str) -> Result<Vec<String>> {
     let mut stmt = conn
         .prepare(&format!("PRAGMA table_info({table})"))
-        .map_err(|e| err(format!("读取 {table} 表结构失败: {e}")))?;
+        .map_err(|e| err(format!("Failed to read {table} table schema: {e}")))?;
     let rows = stmt
         .query_map([], |r| {
             Ok((
@@ -195,9 +195,9 @@ fn required_columns(conn: &Connection, table: &str) -> Result<Vec<String>> {
                 r.get::<_, i64>(5)?,
             ))
         })
-        .map_err(|e| err(format!("读取 {table} 表结构失败: {e}")))?
+        .map_err(|e| err(format!("Failed to read {table} table schema: {e}")))?
         .collect::<std::result::Result<Vec<_>, _>>()
-        .map_err(|e| err(format!("读取 {table} 表结构失败: {e}")))?;
+        .map_err(|e| err(format!("Failed to read {table} table schema: {e}")))?;
     Ok(rows
         .into_iter()
         .filter(|(_, notnull, default, pk)| *notnull == 1 && default.is_none() && *pk == 0)
@@ -221,7 +221,7 @@ fn ensure_tables(conn: &Connection) -> Result<()> {
             item_id TEXT PRIMARY KEY, deleted_time INTEGER NOT NULL
          );",
     )
-    .map_err(|e| err(format!("创建同步状态表失败: {e}")))
+    .map_err(|e| err(format!("Failed to create sync state tables: {e}")))
 }
 
 fn load_state(conn: &Connection) -> Result<HashMap<String, StateRow>> {
@@ -230,7 +230,7 @@ fn load_state(conn: &Connection) -> Result<HashMap<String, StateRow>> {
             "SELECT item_id, remote_mtime, remote_updated_time, synced_at, local_updated_time
              FROM joplin_rs_sync_state",
         )
-        .map_err(|e| err(format!("读取同步状态失败: {e}")))?;
+        .map_err(|e| err(format!("Failed to read sync state: {e}")))?;
     let rows = stmt
         .query_map([], |r| {
             Ok((
@@ -243,9 +243,9 @@ fn load_state(conn: &Connection) -> Result<HashMap<String, StateRow>> {
                 },
             ))
         })
-        .map_err(|e| err(format!("读取同步状态失败: {e}")))?
+        .map_err(|e| err(format!("Failed to read sync state: {e}")))?
         .collect::<std::result::Result<HashMap<_, _>, _>>()
-        .map_err(|e| err(format!("读取同步状态失败: {e}")))?;
+        .map_err(|e| err(format!("Failed to read sync state: {e}")))?;
     Ok(rows)
 }
 
@@ -265,7 +265,7 @@ fn meta_set(conn: &Connection, key: &str, value: i64) -> Result<()> {
         "INSERT OR REPLACE INTO joplin_rs_sync_meta (key, value) VALUES (?1, ?2)",
         params![key, value.to_string()],
     )
-    .map_err(|e| err(format!("写入同步元数据失败: {e}")))?;
+    .map_err(|e| err(format!("Failed to write sync metadata: {e}")))?;
     Ok(())
 }
 
@@ -288,19 +288,19 @@ fn load_local_items(conn: &Connection) -> Result<HashMap<String, SyncItem>> {
         let sql = format!("SELECT {select} FROM {table}{where_clause}");
         let mut stmt = conn
             .prepare(&sql)
-            .map_err(|e| err(format!("读取本地 {table} 失败: {e}")))?;
+            .map_err(|e| err(format!("Failed to read local {table}: {e}")))?;
         let mut rows = stmt
             .query([])
-            .map_err(|e| err(format!("读取本地 {table} 失败: {e}")))?;
+            .map_err(|e| err(format!("Failed to read local {table}: {e}")))?;
         while let Some(row) = rows
             .next()
-            .map_err(|e| err(format!("遍历本地 {table} 失败: {e}")))?
+            .map_err(|e| err(format!("Failed to iterate local {table}: {e}")))?
         {
             let mut fields = BTreeMap::new();
             for (i, col) in cols.iter().enumerate() {
                 let value = match row
                     .get_ref(i)
-                    .map_err(|e| err(format!("读取本地 {table} 字段失败: {e}")))?
+                    .map_err(|e| err(format!("Failed to read a field from local {table}: {e}")))?
                 {
                     ValueRef::Null => String::new(),
                     ValueRef::Integer(n) => n.to_string(),
@@ -337,7 +337,7 @@ fn load_local_items(conn: &Connection) -> Result<HashMap<String, SyncItem>> {
 fn upsert_item(conn: &Connection, item: &SyncItem) -> Result<()> {
     let table = item
         .table()
-        .ok_or_else(|| err(format!("未知条目类型 {}", item.type_)))?;
+        .ok_or_else(|| err(format!("Unknown item type {}", item.type_)))?;
     let cols = table_columns(conn, table)?;
     let mut values = item.fields.clone();
     values.insert("id".into(), item.id.clone());
@@ -399,7 +399,7 @@ fn upsert_item(conn: &Connection, item: &SyncItem) -> Result<()> {
         )
     };
     conn.execute(&sql, params_from_iter(args))
-        .map_err(|e| err(format!("写入 {table} 条目 {} 失败: {e}", item.id)))?;
+        .map_err(|e| err(format!("Failed to write {table} item {}: {e}", item.id)))?;
     Ok(())
 }
 
@@ -414,7 +414,7 @@ fn soft_delete_local(conn: &Connection, item: &SyncItem) -> Result<()> {
     } else {
         conn.execute(&format!("DELETE FROM {table} WHERE id = ?1"), params![item.id])
     }
-    .map_err(|e| err(format!("本地删除 {} 失败: {e}", item.id)))?;
+    .map_err(|e| err(format!("Failed to delete local item {}: {e}", item.id)))?;
     Ok(())
 }
 
@@ -430,8 +430,8 @@ fn conflict_stamp(at: i64) -> String {
 
 fn conflict_title(original: &str, at: i64) -> String {
     let base = original.trim();
-    let base = if base.is_empty() { "无标题笔记" } else { base };
-    format!("{base}（冲突副本 {}）", conflict_stamp(at))
+    let base = if base.is_empty() { "Untitled note" } else { base };
+    format!("{base} (Conflict copy {})", conflict_stamp(at))
 }
 
 /// True when two revisions carry the same visible content. Equal
@@ -588,7 +588,7 @@ fn backfill_remote_mtime(
     let listing = match dav.propfind(dir, "1") {
         Ok(listing) => listing,
         Err(e) => {
-            errors.push(format!("回填远端时间戳失败: {e}"));
+            errors.push(format!("Failed to retrieve remote timestamps: {e}"));
             return errors;
         }
     };
@@ -600,7 +600,7 @@ fn backfill_remote_mtime(
     let tx = match conn.unchecked_transaction() {
         Ok(tx) => tx,
         Err(e) => {
-            errors.push(format!("回填远端时间戳失败: {e}"));
+            errors.push(format!("Failed to retrieve remote timestamps: {e}"));
             return errors;
         }
     };
@@ -619,11 +619,11 @@ fn backfill_remote_mtime(
             "UPDATE joplin_rs_sync_state SET remote_mtime = ?2 WHERE item_id = ?1",
             params![id, mtime],
         ) {
-            errors.push(format!("回填同步状态 {id} 失败: {e}"));
+            errors.push(format!("Failed to update sync state for {id}: {e}"));
         }
     }
     if let Err(e) = tx.commit() {
-        errors.push(format!("回填远端时间戳失败: {e}"));
+        errors.push(format!("Failed to retrieve remote timestamps: {e}"));
     }
     errors
 }
@@ -642,9 +642,9 @@ pub fn run(
     };
     let dav = WebDav::new(cfg)?;
 
-    emit(app, "connect", 0, 1, "连接 WebDAV 服务器…");
+    emit(app, "connect", 0, 1, "Connecting to WebDAV server…");
     let root = dav.propfind("", "1")?;
-    emit(app, "connect", 1, 1, "连接成功，检查同步目录…");
+    emit(app, "connect", 1, 1, "Connected. Checking sync directory…");
 
     // info.json: version 3, E2EE off. Create it only for a genuinely new target.
     let info_present = root.iter().any(|f| f.name == "info.json");
@@ -663,7 +663,7 @@ pub fn run(
         }
     }
     if !info_present && dry {
-        result.message.push_str("（新同步目标：将创建 info.json）");
+        result.message.push_str(" (New sync target: info.json will be created)");
     }
 
     // Remote item files and resource blobs.
@@ -685,9 +685,9 @@ pub fn run(
         work_db,
         OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_CREATE,
     )
-    .map_err(|e| err(format!("打开工作副本失败: {e}")))?;
+    .map_err(|e| err(format!("Failed to open working copy: {e}")))?;
     conn.busy_timeout(std::time::Duration::from_secs(10))
-        .map_err(|e| err(format!("设置数据库超时失败: {e}")))?;
+        .map_err(|e| err(format!("Failed to set database timeout: {e}")))?;
     if !dry {
         ensure_tables(&conn)?;
     }
@@ -755,7 +755,7 @@ pub fn run(
             // recognise them by their trailing `type_` property and leave them
             // completely alone instead of letting the parser report a bogus
             // error.
-            Ok(None) => Err("文件在列举后消失".to_string()),
+            Ok(None) => Err("File disappeared after listing".to_string()),
             Err(e) => Err(e.to_string()),
         };
         let n = fetched_done.fetch_add(1, Ordering::Relaxed) + 1;
@@ -766,7 +766,7 @@ pub fn run(
                 "download",
                 done,
                 total,
-                format!("已获取条目：{done}/{total}"),
+                format!("Fetched items: {done}/{total}"),
             );
         }
         (f.name.clone(), f.mtime_ms, outcome)
@@ -902,7 +902,7 @@ pub fn run(
                     to_upload.push(copy);
                     result.conflicts += 1;
                     result.conflict_notes.push(format!(
-                        "「{}」两端都有修改，已保留较新的一份，另一份另存为「{}」",
+                        "\"{}\" was edited on both sides. The newer version was kept; the other was saved as \"{}\"",
                         if local_item.title.trim().is_empty() {
                             local_item.id.as_str()
                         } else {
@@ -1008,13 +1008,13 @@ pub fn run(
         0,
         1,
         format!(
-            "计划：下载 {} · 上传 {} · 本地删除 {} · 远端删除 {}{}{}",
+            "Plan: download {} · upload {} · delete locally {} · delete remotely {}{}{}",
             result.downloaded,
             result.uploaded,
             result.deleted_local,
             to_delete_remote.len(),
             if result.conflicts > 0 {
-                format!(" · 冲突 {}", result.conflicts)
+                format!(" · conflicts {}", result.conflicts)
             } else {
                 String::new()
             },
@@ -1033,14 +1033,14 @@ pub fn run(
             .filter(|(_, item)| find_local_resource(item, resources_dir).is_some())
             .count();
         result.message = format!(
-            "预演完成：下载 {}、上传 {}、跳过 {}、本地删除 {}、远端删除 {}{}{}",
+            "Preview complete: downloaded {}, uploaded {}, skipped {}, deleted locally {}, deleted remotely {}{}{}",
             result.downloaded,
             result.uploaded,
             result.skipped,
             result.deleted_local,
             result.deleted_remote,
             if result.conflicts > 0 {
-                format!("、冲突 {}", result.conflicts)
+                format!(", conflicts {}", result.conflicts)
             } else {
                 String::new()
             },
@@ -1058,12 +1058,12 @@ pub fn run(
             "create",
             0,
             1,
-            format!("已新建本地条目：{}", result.downloaded),
+            format!("Created local items: {}", result.downloaded),
         );
     }
     let tx = conn
         .transaction()
-        .map_err(|e| err(format!("开启数据库事务失败: {e}")))?;
+        .map_err(|e| err(format!("Failed to start database transaction: {e}")))?;
     for item in &to_apply {
         if let Err(e) = upsert_item(&tx, item) {
             result.errors.push(e.to_string());
@@ -1087,7 +1087,7 @@ pub fn run(
                 row.local_updated_time
             ],
         ) {
-            result.errors.push(format!("写入同步状态 {id} 失败: {e}"));
+            result.errors.push(format!("Failed to write sync state for {id}: {e}"));
         }
     }
     for id in &to_delete_remote {
@@ -1100,10 +1100,10 @@ pub fn run(
         result.errors.push(e.to_string());
     }
     tx.commit()
-        .map_err(|e| err(format!("提交数据库事务失败: {e}")))?;
+        .map_err(|e| err(format!("Failed to commit database transaction: {e}")))?;
 
     // A sync that only removes notes used to leave the sidebar ticker with
-    // nothing but "已完成": the counts live in the result panel, which is
+    // nothing but "Complete": the counts live in the result panel, which is
     // closed during a background sync. Announce local removals explicitly.
     if result.deleted_local > 0 {
         emit(
@@ -1111,7 +1111,7 @@ pub fn run(
             "delete",
             0,
             0,
-            format!("已同步删除：本地移除 {} 项", result.deleted_local),
+            format!("Synced deletions: removed {} item(s) locally", result.deleted_local),
         );
     }
 
@@ -1122,10 +1122,10 @@ pub fn run(
     let blob_puts = parallel_map(&resources_to_put, CONCURRENCY, |(id, item)| -> Result<()> {
         let Some(path) = find_local_resource(item, resources_dir) else {
             // A metadata row without a local blob used to be skipped silently,
-            // showing "附件 ↑0" with no hint about what went wrong.
-            return Err(err(format!("附件 {id} 的本地文件不存在，无法上传")));
+            // showing "Attachments ↑0" with no hint about what went wrong.
+            return Err(err(format!("Local file for attachment {id} is missing; cannot upload")));
         };
-        let bytes = fs::read(&path).map_err(|e| err(format!("读取本地资源 {id} 失败: {e}")))?;
+        let bytes = fs::read(&path).map_err(|e| err(format!("Failed to read local resource {id}: {e}")))?;
         dav.put(&format!(".resource/{id}"), &bytes)
     });
     let mut uploaded_blobs: Vec<String> = Vec::new();
@@ -1151,7 +1151,7 @@ pub fn run(
                 "upload",
                 n,
                 upload_total,
-                format!("已上传条目：{n}/{upload_total}"),
+                format!("Uploaded items: {n}/{upload_total}"),
             );
         }
         (item.id.clone(), outcome)
@@ -1180,7 +1180,7 @@ pub fn run(
                 "delete",
                 i + 1,
                 total_del,
-                format!("已同步删除：远端 {}/{}", i + 1, total_del),
+                format!("Synced deletions: remote {}/{}", i + 1, total_del),
             );
         }
     }
@@ -1214,7 +1214,7 @@ pub fn run(
     let target_dir = app_resource_dir();
     if !resources_to_get.is_empty() {
         fs::create_dir_all(&target_dir)
-            .map_err(|e| err(format!("创建资源目录失败: {e}")))?;
+            .map_err(|e| err(format!("Failed to create resources directory: {e}")))?;
     }
     let got_blobs = parallel_map(&resources_to_get, CONCURRENCY, |(id, item)| -> Result<bool> {
         if !remote_blobs.contains(id) {
@@ -1232,7 +1232,7 @@ pub fn run(
             format!("{id}.{ext}")
         };
         fs::write(target_dir.join(name), bytes)
-            .map_err(|e| err(format!("保存资源 {id} 失败: {e}")))?;
+            .map_err(|e| err(format!("Failed to save resource {id}: {e}")))?;
         Ok(true)
     });
     for outcome in got_blobs {
@@ -1245,7 +1245,7 @@ pub fn run(
 
     result.finished_at = now_ms();
     result.message = format!(
-        "同步完成：下载 {}、上传 {}、跳过 {}、本地删除 {}、远端删除 {}、附件 ↓{} ↑{}{}{}",
+        "Sync complete: downloaded {}, uploaded {}, skipped {}, deleted locally {}, deleted remotely {}, attachments ↓{} ↑{}{}{}",
         result.downloaded,
         result.uploaded,
         result.skipped,
@@ -1254,7 +1254,7 @@ pub fn run(
         result.resources_down,
         result.resources_up,
         if result.conflicts > 0 {
-            format!("、冲突 {}", result.conflicts)
+            format!(", conflicts {}", result.conflicts)
         } else {
             String::new()
         },
@@ -1277,15 +1277,15 @@ pub fn test_connection(cfg: &SyncConfig) -> Result<String> {
     match dav.get_text("info.json")? {
         Some(text) => {
             check_info_json(&text)?;
-            notes.push("info.json: sync v3 / 未加密".to_string());
+            notes.push("info.json: sync v3 / unencrypted".to_string());
         }
-        None => notes.push("info.json 不存在（首次同步时会自动创建）".to_string()),
+        None => notes.push("info.json is missing (it will be created during the first sync)".to_string()),
     }
     Ok(format!(
-        "连接成功：{} 个同步条目，{} 个文件/目录。{}",
+        "Connected: {} sync items, {} files/directories. {}",
         items,
         root.len(),
-        notes.join("；")
+        notes.join("; ")
     ))
 }
 
@@ -1382,8 +1382,8 @@ mod tests {
         assert!(copy.id.bytes().all(|b| b.is_ascii_hexdigit()));
         assert_eq!(copy.type_, TYPE_NOTE);
         assert_eq!(copy.body, "- 牛奶\n- 面包");
-        assert!(copy.title.starts_with("购物清单（冲突副本 "));
-        assert!(copy.title.ends_with("）"));
+        assert!(copy.title.starts_with("购物清单 (Conflict copy "));
+        assert!(copy.title.ends_with(')'));
         assert_eq!(copy.fields.get("is_conflict").map(String::as_str), Some("1"));
         assert_eq!(
             copy.fields.get("conflict_original_id").map(String::as_str),
@@ -1396,7 +1396,7 @@ mod tests {
         // The serialized upload must carry exactly one `type_` line.
         let text = serialize_item(&copy);
         assert_eq!(text.matches("type_: 1").count(), 1);
-        assert!(text.starts_with("购物清单（冲突副本"));
+        assert!(text.starts_with("购物清单 (Conflict copy "));
     }
 
     #[test]
@@ -1405,7 +1405,7 @@ mod tests {
         types.insert(13_i64, 56_usize);
         assert_eq!(
             unsupported_note(56, &types),
-            "；忽略 56 个不支持的条目（type_=13×56，远端文件保持不变）"
+            "; Ignored 56 unsupported item(s) (type_=13×56; remote files are unchanged)"
         );
         assert_eq!(unsupported_note(0, &types), "");
     }

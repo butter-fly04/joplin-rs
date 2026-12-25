@@ -69,14 +69,14 @@ pub fn export(window: &WebviewWindow, path: &str, size: Option<(f64, f64)>) -> R
                 let _ = post.send(Err(msg));
             }
         })
-        .map_err(|e| Error::msg(format!("无法访问窗口的 WebView: {e}")))?;
+        .map_err(|e| Error::msg(format!("Failed to access the window's WebView: {e}")))?;
 
     let bytes = match rx.recv_timeout(WRITE_TIMEOUT) {
         Ok(Ok(bytes)) => bytes,
         Ok(Err(msg)) => return Err(Error::msg(msg)),
         Err(_) => {
             return Err(Error::msg(
-                "导出超时：WKWebView 没有在 120 秒内完成 PDF 渲染",
+                "PDF export timed out: WKWebView did not finish rendering within 120 seconds",
             ));
         }
     };
@@ -94,7 +94,7 @@ fn start(
 ) -> std::result::Result<(), String> {
     let raw = platform.inner();
     if raw.is_null() {
-        return Err("拿不到 WKWebView 句柄".to_string());
+        return Err("Could not get the WKWebView handle".to_string());
     }
     // SAFETY: Tauri hands us the live WKWebView for this window, and
     // `with_webview` runs this closure on the main thread. We only use the
@@ -104,7 +104,7 @@ fn start(
 
     let (width, height) = valid_size(size)?;
     let Some(mtm) = MainThreadMarker::new() else {
-        return Err("PDF 导出未在主线程运行".to_string());
+        return Err("PDF export is not running on the main thread".to_string());
     };
     // SAFETY: `with_webview` runs on the main thread, which `MainThreadMarker`
     // just confirmed. WebKit copies the configuration before returning.
@@ -120,9 +120,9 @@ fn start(
         let outcome = if !error.is_null() {
             // SAFETY: WebKit passes a live NSError when the render fails.
             let description = unsafe { &*error }.localizedDescription().to_string();
-            Err(format!("PDF 渲染失败: {description}"))
+            Err(format!("PDF rendering failed: {description}"))
         } else if data.is_null() {
-            Err("PDF 渲染失败：WKWebView 没有返回数据".to_string())
+            Err("PDF rendering failed: WKWebView returned no data".to_string())
         } else {
             // SAFETY: WebKit passes a live NSData on success. Copy the bytes
             // out before the callback returns and the object is released.
@@ -150,8 +150,8 @@ fn valid_size(size: Option<(f64, f64)>) -> std::result::Result<(f64, f64), Strin
         {
             Ok((w, h))
         }
-        Some((w, h)) => Err(format!("PDF 导出区域尺寸无效: {w} × {h}")),
-        None => Err("无法确定 PDF 导出区域尺寸，请重试".to_string()),
+        Some((w, h)) => Err(format!("Invalid PDF export area dimensions: {w} × {h}")),
+        None => Err("Could not determine the PDF export area dimensions. Try again.".to_string()),
     }
 }
 
@@ -161,7 +161,7 @@ fn ensure_pdf(bytes: Vec<u8>) -> Result<Vec<u8>> {
         Ok(bytes)
     } else {
         Err(Error::msg(
-            "PDF 渲染失败：WKWebView 返回的数据不是 PDF",
+            "PDF rendering failed: WKWebView returned data that is not a PDF",
         ))
     }
 }
