@@ -141,12 +141,40 @@ pub fn render(
                 }));
             }
             // Never emit raw HTML from note bodies into a WebView.
-            Event::Html(s) | Event::InlineHtml(s) => events.push(Event::Text(as_text(s))),
+            Event::Html(s) | Event::InlineHtml(s) => {
+                if let Some(h) = heading.as_mut() {
+                    h.1.push_str(&s);
+                }
+                events.push(Event::Text(as_text(s)));
+            }
             Event::Text(t) => {
                 if let Some(h) = heading.as_mut() {
                     h.1.push_str(&t);
                 }
                 events.push(Event::Text(t));
+            }
+            // Inline code arrives as its own event rather than Text, so without
+            // this branch headings like "兼容 `auth.js`" lose part of their
+            // caption in the outline and its tooltip.
+            Event::Code(t) => {
+                if let Some(h) = heading.as_mut() {
+                    h.1.push_str(&t);
+                }
+                events.push(Event::Code(t));
+            }
+            ev @ (Event::InlineMath(_) | Event::DisplayMath(_)) => {
+                if let Some(h) = heading.as_mut() {
+                    if let Event::InlineMath(t) | Event::DisplayMath(t) = &ev {
+                        h.1.push_str(t);
+                    }
+                }
+                events.push(ev);
+            }
+            ev @ (Event::SoftBreak | Event::HardBreak) => {
+                if let Some(h) = heading.as_mut() {
+                    h.1.push(' ');
+                }
+                events.push(ev);
             }
             Event::End(e @ TagEnd::Heading(_)) => {
                 if let Some((level, text, anchor)) = heading.take() {
@@ -200,6 +228,14 @@ mod tests {
         assert_eq!(out.outline.len(), 1);
         assert_eq!(out.outline[0].anchor, "h-0");
         assert!(out.html.contains("h-0"), "heading anchor not emitted");
+    }
+
+    #[test]
+    fn outline_keeps_inline_code_in_heading_text() {
+        let (resources, notes) = maps();
+        let out = render("## 2. 创建 ES5.1 兼容的 `auth.js` 配置", &resources, &notes);
+        assert_eq!(out.outline.len(), 1);
+        assert_eq!(out.outline[0].text, "2. 创建 ES5.1 兼容的 auth.js 配置");
     }
 
     #[test]
