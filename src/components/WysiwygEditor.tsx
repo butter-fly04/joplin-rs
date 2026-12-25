@@ -102,7 +102,7 @@ function canonicalImageAlt(markdown: string): string {
  *
  * Saving that literal is wrong twice over: it pollutes the Markdown synced to
  * Joplin, and the raw-HTML guard below locks the note read-only on the next
- * open ("第 x 行含原始 HTML"). Drop placeholder lines from the body so it stays
+ * open ("line x contains raw HTML"). Drop placeholder lines from the body so it stays
  * plain Markdown. A `<br />` inside a fenced code block is user content and
  * must survive, hence the fence tracking; a hand-written inline `<br>` is not
  * a whole line and is untouched as well.
@@ -132,7 +132,7 @@ function canonicalEditorMarkdown(markdown: string): string {
  * `mdast-util-to-markdown` escapes every backtick that ends up in a text node
  * (`` becomes `` \`\` ``). The escape is *correct* for literal backticks that
  * could otherwise pair up into a code span, but it is also what the user sees
- * in 源码 mode and in the `.md` synced to the server: type two backticks, get
+ * in source mode and in the `.md` synced to the server: type two backticks, get
  * `\`\`` back, and it looks like the format was never recognised at all.
  *
  * Relax the escapes only when the relaxed text re-parses to exactly the same
@@ -422,7 +422,7 @@ function backtickPairing(): Plugin<PendingPair | null> {
 /**
  * Blanks fenced blocks and inline code **in place** — every character becomes a
  * space but line breaks stay — so a match offset in the result still maps back
- * to the line the user sees in 源码 mode. (`unsafeRoundTrip` used to strip code
+ * to the line the user sees in source mode. (`unsafeRoundTrip` used to strip code
  * out entirely, which was fine for a yes/no answer but lost the position.)
  */
 function maskCode(src: string): string {
@@ -443,7 +443,7 @@ function joplinIds(src: string): string {
 }
 
 export interface RoundTripIssue {
-  /** What the 打字机 view cannot preserve, e.g. "原始 HTML". */
+  /** What the WYSIWYG view cannot preserve, e.g. "raw HTML". */
   reason: string;
   /** 1-based source line when the culprit is locatable, 0 otherwise. */
   line: number;
@@ -484,10 +484,10 @@ export function unsafeRoundTrip(src: string, round: string): RoundTripIssue | nu
   const prose = masked.replace(BR_PLACEHOLDER, (m) => " ".repeat(m.length));
   const html = HTML_TAG.exec(prose);
   if (html) {
-    return { reason: "原始 HTML", line: lineOf(prose, html.index) };
+    return { reason: "raw HTML", line: lineOf(prose, html.index) };
   }
   if (joplinIds(src) !== joplinIds(round)) {
-    return { reason: "Joplin 附件或内部笔记链接", line: 0 };
+    return { reason: "a Joplin attachment or internal note link", line: 0 };
   }
   // remark escaping and list normalisation usually make the text slightly
   // LONGER, which is harmless. Only a substantial shrink means nodes were
@@ -495,20 +495,20 @@ export function unsafeRoundTrip(src: string, round: string): RoundTripIssue | nu
   // positives on notes with tables or long link URLs.
   const loss = src.length - round.length;
   if (loss > Math.max(200, src.length * 0.25)) {
-    return { reason: "部分内容", line: 0 };
+    return { reason: "some content", line: 0 };
   }
   return null;
 }
 
-/** The banner text. A locatable issue names the line so 源码 mode can jump to it. */
+/** The banner text. A locatable issue names the line so source mode can jump to it. */
 export function readonlyNotice(issue: RoundTripIssue): string {
   return issue.line > 0
-    ? `此笔记第 ${issue.line} 行含${issue.reason}，已设为只读以保护原文。请用「源码」模式编辑。`
-    : `此笔记含${issue.reason}，打字机视图无法无损还原，已设为只读以保护原文。请用「源码」模式编辑。`;
+    ? `This note contains ${issue.reason} on line ${issue.line}. It is read-only to protect the original content. Edit it in Source mode.`
+    : `This note contains ${issue.reason}, which the WYSIWYG editor cannot preserve exactly. It is read-only to protect the original content. Edit it in Source mode.`;
 }
 
 /**
- * WYSIWYG editing via Milkdown/ProseMirror. The UI labels this view "打字机",
+ * WYSIWYG editing via Milkdown/ProseMirror. The UI labels this view "WYSIWYG",
  * but the behaviour is plain Typora-style live preview — no extra scrolling
  * or caret logic.
  * The Markdown string is the single source of truth: this component is mounted
@@ -554,7 +554,7 @@ export default function WysiwygEditor({
       featureConfigs: {
         [Crepe.Feature.CodeMirror]: {
           theme: [codeSurfaceTheme, syntaxHighlighting(codeSyntax)],
-          copyText: "复制",
+          copyText: "Copy",
         },
         // Crepe's "virtual caret" is an absolutely positioned widget whose
         // top/left are measured once and only refreshed on selection changes
@@ -569,27 +569,27 @@ export default function WysiwygEditor({
         [Crepe.Feature.Cursor]: { virtual: false },
         // Crepe's built-in uploader would inline a `data:` URL that never
         // becomes a Joplin resource. Route every entry point (block menu's
-        // "图片", inline upload button, paste and file drop — they all end up in
+        // image, inline upload button, paste and file drop — they all end up in
         // this uploader) through our own resource creator instead.
         [Crepe.Feature.ImageBlock]: {
           onUpload: async (file: File) => {
             try {
               return await createResourceFromFile(file);
             } catch (e) {
-              onErrorRef.current(`插入图片失败：${String(e)}`);
+              onErrorRef.current(`Failed to insert image: ${String(e)}`);
               throw e;
             }
           },
           // Keep `:/id` as the serialised src while showing real bytes in the
           // DOM. Without this the image loads as a broken relative URL.
           proxyDomURL: (url: string) => resourceDataUrl(url),
-          blockUploadButton: "选择文件",
-          blockConfirmButton: "确定",
-          blockCaptionPlaceholderText: "图片说明",
-          blockUploadPlaceholderText: "或粘贴图片链接",
-          inlineUploadButton: "选择文件",
-          inlineConfirmButton: "确定",
-          inlineUploadPlaceholderText: "或粘贴图片链接",
+          blockUploadButton: "Choose file",
+          blockConfirmButton: "Confirm",
+          blockCaptionPlaceholderText: "Image caption",
+          blockUploadPlaceholderText: "or paste an image URL",
+          inlineUploadButton: "Choose file",
+          inlineConfirmButton: "Confirm",
+          inlineUploadPlaceholderText: "or paste an image URL",
         },
         // The block menu is what the "+" handle and a leading "/" open. Crepe
         // hard-codes its labels in English; only the label changes here — the
@@ -597,28 +597,28 @@ export default function WysiwygEditor({
         // absent because the Latex feature is off above.
         [Crepe.Feature.BlockEdit]: {
           textGroup: {
-            label: "文本",
-            text: { label: "正文" },
-            h1: { label: "标题 1" },
-            h2: { label: "标题 2" },
-            h3: { label: "标题 3" },
-            h4: { label: "标题 4" },
-            h5: { label: "标题 5" },
-            h6: { label: "标题 6" },
-            quote: { label: "引用" },
-            divider: { label: "分割线" },
+            label: "Text",
+            text: { label: "Paragraph" },
+            h1: { label: "Heading 1" },
+            h2: { label: "Heading 2" },
+            h3: { label: "Heading 3" },
+            h4: { label: "Heading 4" },
+            h5: { label: "Heading 5" },
+            h6: { label: "Heading 6" },
+            quote: { label: "Quote" },
+            divider: { label: "Divider" },
           },
           listGroup: {
-            label: "列表",
-            bulletList: { label: "无序列表" },
-            orderedList: { label: "有序列表" },
-            taskList: { label: "任务列表" },
+            label: "Lists",
+            bulletList: { label: "Bulleted list" },
+            orderedList: { label: "Numbered list" },
+            taskList: { label: "Task list" },
           },
           advancedGroup: {
-            label: "插入",
-            image: { label: "图片" },
-            codeBlock: { label: "代码块" },
-            table: { label: "表格" },
+            label: "Insert",
+            image: { label: "Image" },
+            codeBlock: { label: "Code block" },
+            table: { label: "Table" },
           },
         },
       },
@@ -698,7 +698,7 @@ export default function WysiwygEditor({
           canonicalEditorMarkdown(stored).replace(/\r\n/g, "\n").trim()
         ) {
           setNotice(
-            "该视图会规范化 Markdown 排版（列表符号、空行等），内容不会丢失。",
+            "This view normalizes Markdown formatting (such as list markers and blank lines) without losing content.",
           );
         }
         ready = true;
@@ -714,7 +714,7 @@ export default function WysiwygEditor({
     };
 
     // Copy feedback: Crepe bakes its button label at creation time, so swap
-    // the text node to "已复制" for two seconds after a click, then restore.
+    // the text node to "Copied" for two seconds after a click, then restore.
     const copyLabelNode = (btn: HTMLElement) => {
       for (const node of Array.from(btn.childNodes).reverse()) {
         if (node.nodeType === 3 && node.textContent?.trim()) {
@@ -732,10 +732,10 @@ export default function WysiwygEditor({
       const label = copyLabelNode(btn);
       window.clearTimeout(copyResetTimer);
       btn.classList.add("copied");
-      if (label) label.textContent = "已复制";
+      if (label) label.textContent = "Copied";
       copyResetTimer = window.setTimeout(() => {
         btn.classList.remove("copied");
-        if (label) label.textContent = "复制";
+        if (label) label.textContent = "Copy";
       }, 2000);
     };
 
@@ -752,11 +752,11 @@ export default function WysiwygEditor({
         try {
           afterCreate();
         } catch (e) {
-          setNotice(`编辑器初始化异常：${String(e)}`);
+          setNotice(`Editor initialization error: ${String(e)}`);
           crepe.setReadonly(true);
         }
       })
-      .catch((e) => setNotice(`编辑器加载失败：${String(e)}`));
+      .catch((e) => setNotice(`Failed to load editor: ${String(e)}`));
 
     return () => {
       cancelled = true;
@@ -794,7 +794,7 @@ export default function WysiwygEditor({
         <div className="wysiwyg-notice">
           <span>{notice}</span>
           <button type="button" onClick={onFallback}>
-            切回源码
+            Switch to Source
           </button>
         </div>
       )}

@@ -43,7 +43,7 @@ export async function loadResources(root: HTMLElement): Promise<void> {
         img.src = url;
         await img.decode?.().catch(() => {});
       } catch {
-        img.alt = "附件加载失败";
+        img.alt = "Failed to load attachment";
       }
     }),
   );

@@ -24,12 +24,12 @@ function formatTime(ts: number): string {
   const date = new Date(ts);
   const now = new Date();
   if (date.toDateString() === now.toDateString()) {
-    return date.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" });
+    return date.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
   }
   if (date.getFullYear() === now.getFullYear()) {
-    return `${date.getMonth() + 1}月${date.getDate()}日`;
+    return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
   }
-  return date.toLocaleDateString("zh-CN");
+  return date.toLocaleDateString("en-US");
 }
 
 export default function NoteList({
@@ -58,13 +58,13 @@ export default function NoteList({
             ref={searchRef}
             value={searchValue}
             onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="搜索  Ctrl+F"
-            aria-label="搜索笔记"
+            placeholder="Search  Ctrl+F"
+            aria-label="Search notes"
           />
           {searchValue && (
             <button
               className="clear-btn"
-              title="清除搜索"
+              title="Clear search"
               onClick={() => onSearchChange("")}
             >
               ×
@@ -73,17 +73,17 @@ export default function NoteList({
         </div>
         <button
           className="list-new-btn"
-          title={canCreate ? "新建笔记（Ctrl+N）" : "回收站中不能新建笔记"}
+          title={canCreate ? "New note (Ctrl+N)" : "Cannot create notes in Trash"}
           disabled={!canCreate}
           onClick={onNew}
         >
-          ＋ 新建笔记
+          ＋ New note
         </button>
       </header>
       <div className="list-scroll">
         {notes.length === 0 && (
           <div className="list-empty">
-            {trash ? "回收站是空的" : "这里还没有笔记"}
+            {trash ? "Trash is empty" : "No notes here yet"}
           </div>
         )}
         {notes.map((note) => (
@@ -102,7 +102,7 @@ export default function NoteList({
             draggable={!trash}
             onDragStart={(e) => {
               e.dataTransfer.setData(NOTE_DRAG_TYPE, note.id);
-              e.dataTransfer.setData("text/plain", note.title || "无标题笔记");
+              e.dataTransfer.setData("text/plain", note.title || "Untitled note");
               e.dataTransfer.effectAllowed = "move";
               setDraggingId(note.id);
             }}
@@ -111,18 +111,18 @@ export default function NoteList({
             <div className="card-top">
               <span className="card-title">
                 {note.todoCompleted ? "☑ " : note.isTodo ? "☐ " : ""}
-                {note.title || "无标题笔记"}
+                {note.title || "Untitled note"}
               </span>
               <span
                 className="card-time"
-                title={trash ? "删除时间" : "更新时间"}
+                title={trash ? "Deleted" : "Updated"}
               >
                 {trash
-                  ? `删除于 ${formatTime(note.deletedTime ?? note.updatedTime)}`
+                  ? `Deleted ${formatTime(note.deletedTime ?? note.updatedTime)}`
                   : formatTime(note.updatedTime)}
               </span>
             </div>
-            <div className="card-excerpt">{note.excerpt || "空白笔记"}</div>
+            <div className="card-excerpt">{note.excerpt || "Empty note"}</div>
           </button>
         ))}
       </div>

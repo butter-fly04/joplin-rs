@@ -73,14 +73,14 @@ pub fn load_config() -> Result<SyncConfig> {
         return Ok(cfg);
     }
     let raw = fs::read_to_string(&path)?;
-    serde_json::from_str(&raw).map_err(|e| err(format!("sync.json 损坏: {e}")))
+    serde_json::from_str(&raw).map_err(|e| err(format!("sync.json is corrupted: {e}")))
 }
 
 pub fn save_config(cfg: &SyncConfig) -> Result<()> {
     let dir = crate::paths::data_dir();
     fs::create_dir_all(&dir)?;
     let text = serde_json::to_string_pretty(cfg)
-        .map_err(|e| err(format!("序列化同步配置失败: {e}")))?;
+        .map_err(|e| err(format!("Failed to serialize sync settings: {e}")))?;
     fs::write(config_path(), text)?;
     Ok(())
 }
@@ -137,10 +137,10 @@ async fn do_sync(
 ) -> std::result::Result<SyncResult, String> {
     let cfg = load_config().map_err(|e| e.to_string())?;
     if cfg.url.is_empty() {
-        return Err("尚未配置 WebDAV 地址".to_string());
+        return Err("WebDAV URL has not been configured".to_string());
     }
     if cfg.password.is_empty() {
-        return Err("尚未填写 WebDAV 密码，请在「同步」设置里补全".to_string());
+        return Err("WebDAV password is missing. Add it in Sync settings.".to_string());
     }
     let (work_db, resources) = {
         let p = state.cfg.read();

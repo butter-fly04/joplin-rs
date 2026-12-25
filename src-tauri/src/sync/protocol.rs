@@ -178,7 +178,7 @@ pub fn parse_item(content: &str) -> Result<SyncItem> {
             break;
         }
         let Some(p) = line.find(':') else {
-            return Err(err(format!("同步文件属性行格式错误: {line}")));
+            return Err(err(format!("Malformed sync item property line: {line}")));
         };
         fields.insert(line[..p].trim().to_string(), line[p + 1..].trim().to_string());
     }
@@ -186,14 +186,14 @@ pub fn parse_item(content: &str) -> Result<SyncItem> {
     let type_ = fields
         .get("type_")
         .and_then(|v| v.parse::<i64>().ok())
-        .ok_or_else(|| err("同步文件缺少 type_ 属性"))?;
+        .ok_or_else(|| err("Sync item is missing the type_ property"))?;
     if table_for_type(type_).is_none() {
-        return Err(err(format!("不支持的同步条目类型 type_={type_}")));
+        return Err(err(format!("Unsupported sync item type: type_={type_}")));
     }
 
     let id = fields.get("id").cloned().unwrap_or_default();
     if !is_resource_id(&id) {
-        return Err(err(format!("同步文件 id 非法: {id}")));
+        return Err(err(format!("Invalid sync item ID: {id}")));
     }
 
     let mut title = String::new();
@@ -279,11 +279,11 @@ pub const INFO_JSON: &str = r#"{
 
 pub fn check_info_json(text: &str) -> Result<()> {
     let v: serde_json::Value =
-        serde_json::from_str(text).map_err(|e| err(format!("info.json 不是合法 JSON: {e}")))?;
+        serde_json::from_str(text).map_err(|e| err(format!("info.json is not valid JSON: {e}")))?;
     let version = v.get("version").and_then(|x| x.as_i64()).unwrap_or(0);
     if version != 3 {
         return Err(err(format!(
-            "远端同步格式版本为 {version}，本实现只支持 Joplin sync version 3"
+            "Remote sync format version is {version}; only Joplin sync version 3 is supported"
         )));
     }
     let e2ee = v
@@ -292,7 +292,7 @@ pub fn check_info_json(text: &str) -> Result<()> {
         .and_then(|x| x.as_bool())
         .unwrap_or(false);
     if e2ee {
-        return Err(err("远端启用了端到端加密 (E2EE)，本实现不支持加密同步"));
+        return Err(err("End-to-end encryption (E2EE) is enabled on the server; encrypted sync is not supported"));
     }
     Ok(())
 }

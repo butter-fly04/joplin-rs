@@ -50,10 +50,10 @@ fn eq_ignore_ascii(a: &str, b: &str) -> bool {
 fn normalize_base(url: &str) -> Result<String> {
     let mut s = url.trim().to_string();
     if s.is_empty() {
-        return Err(err("WebDAV 地址不能为空"));
+        return Err(err("WebDAV URL cannot be empty"));
     }
     if !s.starts_with("http://") && !s.starts_with("https://") {
-        return Err(err("WebDAV 地址必须以 http:// 或 https:// 开头"));
+        return Err(err("WebDAV URL must start with http:// or https://"));
     }
     if !s.ends_with('/') {
         s.push('/');
@@ -68,7 +68,7 @@ impl WebDav {
             .timeout(Duration::from_secs(40))
             .connect_timeout(Duration::from_secs(12))
             .build()
-            .map_err(|e| err(format!("初始化 HTTP 客户端失败: {e}")))?;
+            .map_err(|e| err(format!("Failed to initialize HTTP client: {e}")))?;
         let auth = format!(
             "Basic {}",
             base64_encode(format!("{}:{}", cfg.username, cfg.password).as_bytes())
@@ -94,7 +94,7 @@ impl WebDav {
         } else {
             let body = resp.text().unwrap_or_default();
             Err(err(format!(
-                "{what} 失败: HTTP {status} {}",
+                "{what} failed: HTTP {status} {}",
                 body.chars().take(180).collect::<String>()
             )))
         }
@@ -113,15 +113,15 @@ impl WebDav {
             .header(CONTENT_TYPE, "application/xml; charset=utf-8")
             .body(PROPFIND_BODY)
             .send()
-            .map_err(|e| err(format!("PROPFIND 网络错误: {e}")))?;
+            .map_err(|e| err(format!("PROPFIND network error: {e}")))?;
         let status = resp.status();
         if status == StatusCode::UNAUTHORIZED || status == StatusCode::FORBIDDEN {
             return Err(err(format!(
-                "WebDAV 认证失败 (HTTP {status})，请检查用户名/密码"
+                "WebDAV authentication failed (HTTP {status}). Check your username and password."
             )));
         }
         let resp = Self::check(resp, "PROPFIND")?;
-        let body = resp.text().map_err(|e| err(format!("读取 PROPFIND 响应失败: {e}")))?;
+        let body = resp.text().map_err(|e| err(format!("Failed to read PROPFIND response: {e}")))?;
         parse_propfind(&body)
     }
 
@@ -129,14 +129,14 @@ impl WebDav {
         let resp = self
             .request(Method::GET, path)
             .send()
-            .map_err(|e| err(format!("GET {path} 网络错误: {e}")))?;
+            .map_err(|e| err(format!("GET {path} network error: {e}")))?;
         if resp.status() == StatusCode::NOT_FOUND {
             return Ok(None);
         }
         let resp = Self::check(resp, &format!("GET {path}"))?;
         Ok(Some(
             resp.bytes()
-                .map_err(|e| err(format!("读取 {path} 失败: {e}")))?
+                .map_err(|e| err(format!("Failed to read {path}: {e}")))?
                 .to_vec(),
         ))
     }
@@ -153,7 +153,7 @@ impl WebDav {
             .header(CONTENT_TYPE, "application/octet-stream")
             .body(data.to_vec())
             .send()
-            .map_err(|e| err(format!("PUT {path} 网络错误: {e}")))?;
+            .map_err(|e| err(format!("PUT {path} network error: {e}")))?;
         Self::check(resp, &format!("PUT {path}"))?;
         Ok(())
     }
@@ -162,7 +162,7 @@ impl WebDav {
         let resp = self
             .request(Method::DELETE, path)
             .send()
-            .map_err(|e| err(format!("DELETE {path} 网络错误: {e}")))?;
+            .map_err(|e| err(format!("DELETE {path} network error: {e}")))?;
         if resp.status() == StatusCode::NOT_FOUND {
             return Ok(());
         }
@@ -174,7 +174,7 @@ impl WebDav {
         let resp = self
             .request(Method::from_bytes(b"MKCOL").unwrap(), &format!("{}/", path.trim_matches('/')))
             .send()
-            .map_err(|e| err(format!("MKCOL {path} 网络错误: {e}")))?;
+            .map_err(|e| err(format!("MKCOL {path} network error: {e}")))?;
         // 405 = already exists, which is fine.
         if resp.status() == StatusCode::METHOD_NOT_ALLOWED {
             return Ok(());
@@ -198,7 +198,7 @@ fn parse_propfind(body: &str) -> Result<Vec<RemoteFile>> {
     loop {
         match reader
             .read_event_into(&mut buf)
-            .map_err(|e| err(format!("解析 PROPFIND XML 失败: {e}")))?
+            .map_err(|e| err(format!("Failed to parse PROPFIND XML: {e}")))?
         {
             Event::Eof => break,
             Event::Start(e) => {

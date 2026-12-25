@@ -50,7 +50,7 @@ pub fn apply(path: &str, headings: &[Heading]) -> Result<usize> {
         return Ok(0);
     }
 
-    let mut doc = Document::load(path).map_err(|e| Error::msg(format!("读取 PDF 失败: {e}")))?;
+    let mut doc = Document::load(path).map_err(|e| Error::msg(format!("Failed to read PDF: {e}")))?;
     let dests = collect_dests(&doc);
     if dests.is_empty() {
         return Ok(0);
@@ -78,16 +78,16 @@ pub fn apply(path: &str, headings: &[Heading]) -> Result<usize> {
         .trailer
         .get(b"Root")
         .and_then(Object::as_reference)
-        .map_err(|e| Error::msg(format!("PDF 缺少文档目录: {e}")))?;
+        .map_err(|e| Error::msg(format!("PDF has no document catalog: {e}")))?;
     let catalog = doc
         .get_dictionary_mut(catalog_id)
-        .map_err(|e| Error::msg(format!("PDF 文档目录不可读: {e}")))?;
+        .map_err(|e| Error::msg(format!("PDF document catalog is unreadable: {e}")))?;
     catalog.set("Outlines", Object::Reference(root));
     // Ask viewers to open the bookmark pane — the whole point of writing it.
     catalog.set("PageMode", Object::Name(b"UseOutlines".to_vec()));
 
     doc.save(path)
-        .map_err(|e| Error::msg(format!("写入 PDF 书签失败: {e}")))?;
+        .map_err(|e| Error::msg(format!("Failed to write PDF bookmarks: {e}")))?;
 
     Ok(total as usize)
 }

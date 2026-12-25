@@ -55,7 +55,7 @@ impl AppState {
         let guard = self.db.lock();
         let db = guard
             .as_ref()
-            .ok_or_else(|| Error::msg("数据库尚未就绪，请重新打开应用"))?;
+            .ok_or_else(|| Error::msg("The database is not ready. Reopen the app."))?;
         f(db)
     }
 

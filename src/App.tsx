@@ -33,35 +33,41 @@ import type {
 
 type SaveStatus = "saved" | "dirty" | "saving";
 
-/** Relative label for the top-bar sync stamp: "刚刚 / 12 分钟前 / 3 小时前 /
-    11月9日 14:20". `lastSyncAt` is epoch milliseconds written by the Rust
+/** Relative label for the top-bar sync stamp: "just now / 12 minutes ago /
+    3 hours ago / Nov 9, 14:20". `lastSyncAt` is epoch milliseconds written by the Rust
     sync engine, and 0 means "never synced". */
 function formatSyncStamp(ts: number): string {
-  if (!ts) return "尚未同步";
+  if (!ts) return "Never synced";
   const diff = Date.now() - ts;
   const minutes = Math.floor(diff / 60_000);
-  if (minutes < 1) return "刚刚";
-  if (minutes < 60) return `${minutes} 分钟前`;
+  if (minutes < 1) return "Just now";
+  if (minutes < 60) return `${minutes} min ago`;
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours} 小时前`;
+  if (hours < 24) return `${hours} hr ago`;
   const date = new Date(ts);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${date.getMonth() + 1}月${date.getDate()}日 ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  return date.toLocaleString("en-US", {
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 }
 
 /** Last-modified stamp for the editor header. Short and unambiguous:
-    "今天 21:05" / "11月9日 21:05" / "2025年11月9日". */
+    "Today, 9:05 PM" / "Nov 9, 9:05 PM" / "Nov 9, 2025". */
 function formatUpdated(ts: number): string {
   if (!ts) return "—";
   const date = new Date(ts);
   const now = new Date();
-  const pad = (n: number) => String(n).padStart(2, "0");
-  const hm = `${pad(date.getHours())}:${pad(date.getMinutes())}`;
-  if (date.toDateString() === now.toDateString()) return `今天 ${hm}`;
+  const time = date.toLocaleTimeString("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+  });
+  if (date.toDateString() === now.toDateString()) return `Today, ${time}`;
   if (date.getFullYear() === now.getFullYear()) {
-    return `${date.getMonth() + 1}月${date.getDate()}日 ${hm}`;
+    return date.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
   }
-  return `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日`;
+  return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 }
 
 /** One-line milestone for the sidebar ticker. The SQLite-level phases (the
@@ -73,7 +79,7 @@ function tickerLine(progress: SyncProgress): string | null {
     case "connect":
       return null;
     case "done":
-      return progress.message.startsWith("预演") ? "预演已完成" : "已完成";
+      return progress.message.startsWith("Preview") ? "Preview complete" : "Complete";
     default: {
       const text = progress.message.trim();
       return text || null;
@@ -85,14 +91,14 @@ function tickerLine(progress: SyncProgress): string | null {
     background sync, so the ticker has to carry the counts — above all how many
     notes this run removed, which otherwise had no visible trace at all. */
 function tickerSummary(result: SyncResult): string {
-  const parts = [`下载 ${result.downloaded}`, `上传 ${result.uploaded}`];
+  const parts = [`Downloaded ${result.downloaded}`, `Uploaded ${result.uploaded}`];
   const deleted = result.deletedLocal + result.deletedRemote;
-  if (deleted > 0) parts.push(`删除 ${deleted}`);
+  if (deleted > 0) parts.push(`Deleted ${deleted}`);
   if (result.resourcesDown + result.resourcesUp > 0) {
-    parts.push(`附件 ↓${result.resourcesDown} ↑${result.resourcesUp}`);
+    parts.push(`Attachments ↓${result.resourcesDown} ↑${result.resourcesUp}`);
   }
-  if (result.conflicts > 0) parts.push(`冲突 ${result.conflicts}`);
-  return `同步完成：${parts.join(" · ")}`;
+  if (result.conflicts > 0) parts.push(`Conflicts ${result.conflicts}`);
+  return `Sync complete: ${parts.join(" · ")}`;
 }
 
 export default function App() {
@@ -104,7 +110,7 @@ export default function App() {
   const [selection, setSelection] = useState<Selection>({ kind: "all" });
   const [activeNote, setActiveNote] = useState<Note | null>(null);
   const [rendered, setRendered] = useState<RenderedNote | null>(null);
-  // 打字机（WYSIWYG）是默认视图；源码是开关的「打开」状态。
+  // WYSIWYG is the default view; source mode is the switch's "on" state.
   const [viewMode, setViewMode] = useState<ViewMode>("wysiwyg");
   // 章节大纲抽屉：鼠标移到标题左侧的图标上时滑出，停在图标或大纲区域内
   // 保持显示（点击大纲条目也不收起），移出后延迟一小段时间再收起。
@@ -152,7 +158,7 @@ export default function App() {
   const [syncResult, setSyncResult] = useState<SyncResult | null>(null);
   const [syncError, setSyncError] = useState<string | null>(null);
   // Rolling milestones shown next to the sidebar sync button, e.g.
-  // "已获取条目：1/1。已新建本地条目：1。已完成".
+  // "Fetched items: 1/1. Created local items: 1. Complete".
   const [syncFeed, setSyncFeed] = useState<string[]>([]);
   const lastSyncPhase = useRef("");
   // Armed only by the *startup* sync-status read, consumed exactly once by the
@@ -160,14 +166,14 @@ export default function App() {
   // not fire a surprise sync.
   const startupSyncWanted = useRef(false);
   // Folder creation used to call window.prompt(), which WebView2 renders as a
-  // native dialog titled "tauri.localhost 显示". Keep it inside the app instead.
+  // native dialog titled "tauri.localhost says". Keep it inside the app instead.
   const [folderDraft, setFolderDraft] = useState<{
     parentId: string;
     title: string;
   } | null>(null);
 
   // Right-click menus: note cards (normal or recycle-bin variants) and the
-  // recycle-bin entry under 笔记本. `trash` is captured at click time
+  // recycle-bin entry under Notebooks. `trash` is captured at click time
   // so a selection change cannot flip the menu's meaning while it is open.
   const [menu, setMenu] = useState<{
     note: NoteSummary;
@@ -186,7 +192,7 @@ export default function App() {
   >(null);
   const [printJob, setPrintJob] = useState<PrintJob | null>(null);
   const [pdfBusy, setPdfBusy] = useState(false);
-  // Non-error feedback ("已导出 PDF …"); the `error` toast stays reserved for
+  // Non-error feedback ("Exported PDF …"); the `error` toast stays reserved for
   // things that actually went wrong.
   const [notice, setNotice] = useState<string | null>(null);
   const printReady = useRef<(() => void) | null>(null);
@@ -194,7 +200,7 @@ export default function App() {
   // the PDF's bookmark tree.
   const printHeadings = useRef<PdfHeading[]>([]);
 
-  // Re-render once a minute so "12 分钟前" stays truthful without polling the
+  // Re-render once a minute so "12 min ago" stays truthful without polling the
   // backend. Only runs while a timestamp actually exists.
   const [, setClockTick] = useState(0);
   useEffect(() => {
@@ -459,7 +465,7 @@ export default function App() {
     [loadShell, refreshNotes, selection.kind],
   );
 
-  /** Context menu → 删除：soft-delete, same tombstone flow as Joplin itself. */
+  /** Context menu → Delete: soft-delete, same tombstone flow as Joplin itself. */
   const deleteNote = useCallback(
     async (target: NoteSummary) => {
       // Neighbours are captured before the list is reloaded: after the delete
@@ -487,7 +493,7 @@ export default function App() {
           const neighbour = before[at + 1] ?? before[at - 1];
           if (neighbour && neighbour.id !== target.id) await openNote(neighbour.id);
         }
-        showNotice("已成功将笔记移动到回收站");
+        showNotice("Note moved to Trash");
       } catch (e) {
         setError(String(e));
       }
@@ -503,7 +509,7 @@ export default function App() {
     ],
   );
 
-  /** Recycle bin → 恢复笔记. The backend clears the tombstone and the queued
+  /** Trash → Restore note. The backend clears the tombstone and the queued
       remote deletion; here we only refresh the lists and the bin badge. */
   const restoreNote = useCallback(
     async (target: NoteSummary) => {
@@ -516,7 +522,7 @@ export default function App() {
         } else {
           await refreshNotes();
         }
-        showNotice(`已恢复笔记「${target.title || "无标题笔记"}」`);
+        showNotice(`Restored note "${target.title || "Untitled note"}"`);
       } catch (e) {
         setError(String(e));
       }
@@ -532,7 +538,7 @@ export default function App() {
     ],
   );
 
-  /** Confirmation for 永久删除笔记 / 清空回收站. Both are irreversible and both
+  /** Confirmation for permanently deleting a note or emptying Trash. Both are irreversible and both
       queue the remote deletion so WebDAV drops the `.md` on the next sync. */
   const confirmPurge = useCallback(async () => {
     const pending = pendingPurge;
@@ -558,8 +564,8 @@ export default function App() {
       await refreshNotes();
       showNotice(
         pending.kind === "all"
-          ? `回收站已清空（${count} 篇笔记）`
-          : `已永久删除「${pending.note.title || "无标题笔记"}」`,
+          ? `Trash emptied (${count} note(s))`
+          : `Permanently deleted "${pending.note.title || "Untitled note"}"`,
       );
     } catch (e) {
       setError(String(e));
@@ -574,7 +580,7 @@ export default function App() {
     showNotice,
   ]);
 
-  /** Context menu → 导出为 PDF.
+  /** Context menu → Export as PDF.
    *
    * WebView2 prints the DOM, so the order matters: put the note on a print-only
    * sheet, wait for fonts and attachments to settle, then let Rust write the
@@ -591,12 +597,12 @@ export default function App() {
         await flushSave();
         const note = await api.getNote(target.id);
         const name =
-          (note.title || "无标题笔记").replace(/[\\/:*?"<>|]/g, "_").trim() ||
-          "无标题笔记";
+          (note.title || "Untitled note").replace(/[\\/:*?"<>|]/g, "_").trim() ||
+          "Untitled note";
         const path = await save({
-          title: "导出为 PDF",
+          title: "Export as PDF",
           defaultPath: `${name}.pdf`,
-          filters: [{ name: "PDF 文档", extensions: ["pdf"] }],
+          filters: [{ name: "PDF document", extensions: ["pdf"] }],
         });
         if (!path) return;
         const html = await api.renderNote(note.id);
@@ -631,10 +637,10 @@ export default function App() {
         const sheet = document.querySelector<HTMLElement>(".print-sheet");
         const width = sheet?.scrollWidth ?? 0;
         const height = sheet?.scrollHeight ?? 0;
-        if (!width || !height) throw new Error("无法确定 PDF 导出区域尺寸");
+        if (!width || !height) throw new Error("Could not determine the PDF export area size");
         await api.exportNotePdf(path, printHeadings.current, { width, height });
         if (noticeTimer.current) window.clearTimeout(noticeTimer.current);
-        setNotice(`已导出 PDF：${path}`);
+        setNotice(`Exported PDF: ${path}`);
         noticeTimer.current = window.setTimeout(() => setNotice(null), 6000);
       } catch (e) {
         setError(String(e));
@@ -666,11 +672,11 @@ export default function App() {
     let folderId = selection.kind === "folder" ? selection.id : "";
     if (!folderId) folderId = folders[0]?.id ?? "";
     if (!folderId) {
-      setError("请先创建一个笔记本");
+      setError("Create a notebook first");
       return;
     }
     try {
-      const note = await api.createNote(folderId, "无标题笔记");
+      const note = await api.createNote(folderId, "Untitled note");
       if (selection.kind === "trash") {
         // A new note belongs to a real notebook, so leave the bin first —
         // otherwise the freshly created note would not be visible anywhere.
@@ -727,7 +733,7 @@ export default function App() {
         }
       } catch (e) {
         setSyncError(String(e));
-        setSyncFeed((prev) => [...prev, "同步失败"].slice(-3));
+        setSyncFeed((prev) => [...prev, "Sync failed"].slice(-3));
       } finally {
         setSyncBusy(false);
       }
@@ -889,7 +895,7 @@ export default function App() {
   const trashMode = selection.kind === "trash";
 
   if (!bootstrap) {
-    return <div className="loading-screen">正在读取 Joplin 数据库…</div>;
+    return <div className="loading-screen">Loading Joplin library…</div>;
   }
 
   if (!bootstrap.ok) {
@@ -898,25 +904,26 @@ export default function App() {
         <div className="setup-card">
           <div className="setup-logo"><img src="/app-icon.svg" alt="Joplin RS" /></div>
           <h1>Joplin RS</h1>
-          <p>无法打开本地笔记库。</p>
-          <code>{bootstrap.error ?? "未知错误"}</code>
+          <p>Could not open the local notebook library.</p>
+          <code>{bootstrap.error ?? "Unknown error"}</code>
           <p className="setup-hint">
-            数据目录：
+            Data directory:
             <br />
             <code>{bootstrap.dataDir}</code>
           </p>
           <p className="setup-note">
-            本应用只从 WebDAV 读取数据，本地库为空时会自动重建。若该目录被占用或不可写，请检查权限后重试。
+            This app reads data only from WebDAV and automatically recreates an empty local library.
+            If the directory is in use or is not writable, check permissions and try again.
           </p>
           <div className="setup-actions">
             <button
               className="primary-btn"
               onClick={() => window.location.reload()}
             >
-              重新加载
+              Reload
             </button>
             <button className="ghost-btn" onClick={() => void api.appQuit()}>
-              退出
+              Quit
             </button>
           </div>
         </div>
@@ -933,19 +940,19 @@ export default function App() {
         <div className="setup-card">
           <div className="setup-logo"><img src="/app-icon.svg" alt="Joplin RS" /></div>
           <h1>Joplin RS</h1>
-          <p>本地笔记库是空的。本应用只从 WebDAV 读取数据，配置同步后会自动下载全部笔记与附件。</p>
+          <p>The local library is empty. This app reads data only from WebDAV. Configure sync to download your notes and attachments.</p>
           <ol className="setup-steps">
-            <li>填写 WebDAV 地址、用户名与密码</li>
-            <li>「测试连接」确认可访问</li>
-            <li>「立即同步」把云端笔记拉到本地</li>
+            <li>Enter your WebDAV URL, username, and password</li>
+            <li>Test the connection</li>
+            <li>Sync now to download your notes</li>
           </ol>
           <div className="setup-actions">
             <button className="primary-btn" onClick={() => setShowSync(true)}>
-              配置 WebDAV 同步
+              Configure WebDAV sync
             </button>
           </div>
           <p className="setup-note">
-            数据目录：<code>{bootstrap.dataDir}</code>
+            Data directory: <code>{bootstrap.dataDir}</code>
           </p>
         </div>
 
@@ -987,12 +994,12 @@ export default function App() {
           syncBusy={syncBusy}
           syncTitle={
             syncStatus?.lastSyncAt
-              ? `上次同步：${new Date(syncStatus.lastSyncAt).toLocaleString("zh-CN")}`
-              : "还没有成功同步过"
+              ? `Last sync: ${new Date(syncStatus.lastSyncAt).toLocaleString("en-US")}`
+              : "Never synced successfully"
           }
           onOpenSync={() => setShowSync(true)}
           onSyncNow={syncFromSidebar}
-          syncFeed={syncFeed.join("。")}
+          syncFeed={syncFeed.join(" · ")}
           onSelect={(next) => {
             if (next.kind !== "search") setSearchInput("");
             // Entering or leaving the bin swaps an editable editor for a
@@ -1033,7 +1040,7 @@ export default function App() {
               <input
                 className="title-input"
                 value={activeNote?.title ?? ""}
-                placeholder="无标题笔记"
+                placeholder="Untitled note"
                 disabled={!activeNote || trashMode}
                 onChange={(e) => onDraftChange({ title: e.target.value })}
               />
@@ -1042,15 +1049,15 @@ export default function App() {
                   className="title-meta"
                   title={
                     activeNote.updatedTime
-                      ? `最后更新：${new Date(
+                      ? `Last updated: ${new Date(
                           activeNote.updatedTime,
-                        ).toLocaleString("zh-CN")}`
+                        ).toLocaleString("en-US")}`
                       : undefined
                   }
                 >
                   {trashMode && (
                     <>
-                      <span className="trash-badge">🗑︎ 回收站 · 只读</span>
+                      <span className="trash-badge">🗑︎ Trash · Read-only</span>
                       <span className="title-meta-sep">·</span>
                     </>
                   )}
@@ -1058,10 +1065,10 @@ export default function App() {
                     <span className="title-folder-icon" aria-hidden="true">
                       📖
                     </span>
-                    {activeFolder?.title || "未归入笔记本"}
+                    {activeFolder?.title || "No notebook"}
                   </span>
                   <span className="title-meta-sep">·</span>
-                  <span>更新于 {formatUpdated(activeNote.updatedTime)}</span>
+                  <span>Updated {formatUpdated(activeNote.updatedTime)}</span>
                 </div>
               )}
               {/* The view switch rides on the title row: a whole extra row for
@@ -1073,8 +1080,8 @@ export default function App() {
                     type="button"
                     role="switch"
                     aria-checked={viewMode === "source"}
-                    aria-label="源码模式"
-                    title="Ctrl+E 切换（关闭时为打字机模式）"
+                    aria-label="Source mode"
+                    title="Toggle with Ctrl+E (off = WYSIWYG mode)"
                     className="switch"
                     onClick={() =>
                       setViewMode(viewMode === "source" ? "wysiwyg" : "source")
@@ -1082,7 +1089,7 @@ export default function App() {
                   >
                     <span className="knob" />
                   </button>
-                  <span className="mode-toggle-label">源码模式</span>
+                  <span className="mode-toggle-label">Source mode</span>
                 </div>
               )}
             </div>
@@ -1098,7 +1105,7 @@ export default function App() {
           {activeNote && (
             <aside
               className={`editor-outline ${outlineOpen ? "open" : ""}`}
-              aria-label="章节大纲"
+              aria-label="Note outline"
               aria-hidden={!outlineOpen}
               onMouseEnter={() => {
                 outlineHovered.current = true;
@@ -1118,7 +1125,7 @@ export default function App() {
                 }
               }}
             >
-              <div className="editor-outline-title">大纲</div>
+              <div className="editor-outline-title">Outline</div>
               {rendered?.outline.length ? (
                 <div className="editor-outline-list">
                   {rendered.outline.map((item, index) => (
@@ -1145,12 +1152,12 @@ export default function App() {
                         });
                       }}
                     >
-                      {item.text || "（无标题）"}
+                      {item.text || "(Untitled)"}
                     </button>
                   ))}
                 </div>
               ) : (
-                <div className="editor-outline-empty">这篇笔记没有章节标题</div>
+                <div className="editor-outline-empty">This note has no headings</div>
               )}
             </aside>
           )}
@@ -1168,8 +1175,8 @@ export default function App() {
                 type="button"
                 className={`outline-toggle ${outlineOpen ? "active" : ""}`}
                 aria-expanded={outlineOpen}
-                aria-label="章节大纲"
-                title="章节大纲"
+                aria-label="Note outline"
+                title="Note outline"
                 onMouseEnter={openOutline}
                 onMouseLeave={() => closeOutlineSoon()}
                 onFocus={openOutline}
@@ -1205,7 +1212,7 @@ export default function App() {
             {!trashMode && activeNote && viewMode === "source" && (
               <div className="pane source-pane">
                 <Suspense
-                  fallback={<div className="pane-loading">正在加载编辑器…</div>}
+                  fallback={<div className="pane-loading">Loading editor…</div>}
                 >
                   <MarkdownEditor
                     key={activeNote.id}
@@ -1220,7 +1227,7 @@ export default function App() {
             {!trashMode && activeNote && viewMode === "wysiwyg" && (
               <div className="pane wysiwyg-pane">
                 <Suspense
-                  fallback={<div className="pane-loading">正在加载编辑器…</div>}
+                  fallback={<div className="pane-loading">Loading editor…</div>}
                 >
                   <WysiwygEditor
                     key={activeNote.id}
@@ -1240,34 +1247,34 @@ export default function App() {
             <span className={`save-dot ${status}`} />
             <span>
               {status === "saving"
-                ? "保存中…"
+                ? "Saving…"
                 : status === "dirty"
-                  ? "未保存"
+                  ? "Unsaved"
                   : trashMode
-                    ? "只读"
-                    : "已保存"}
+                    ? "Read-only"
+                    : "Saved"}
             </span>
             <span className="status-sep">·</span>
-            <span>{rendered?.wordCount ?? 0} 词</span>
+            <span>{rendered?.wordCount ?? 0} words</span>
             <span className="status-sep">·</span>
-            <span>{rendered?.charCount ?? 0} 字符</span>
+            <span>{rendered?.charCount ?? 0} characters</span>
             <span className="spacer" />
             <span
               className="status-sync"
               title={
                 syncStatus?.lastSyncAt
-                  ? `上次同步：${new Date(syncStatus.lastSyncAt).toLocaleString("zh-CN")}`
-                  : "还没有成功同步过"
+                  ? `Last sync: ${new Date(syncStatus.lastSyncAt).toLocaleString("en-US")}`
+                  : "Never synced successfully"
               }
             >
               {syncBusy
-                ? "正在同步…"
+                ? "Syncing…"
                 : syncStatus?.lastSyncAt
-                  ? `上次同步 ${formatSyncStamp(syncStatus.lastSyncAt)}`
-                  : "尚未同步"}
+                  ? `Last sync ${formatSyncStamp(syncStatus.lastSyncAt)}`
+                  : "Never synced"}
             </span>
             <span className="status-sep">·</span>
-            <span className="status-version" title="应用版本">
+            <span className="status-version" title="App version">
               v{bootstrap?.version ?? "—"}
             </span>
           </footer>
@@ -1305,41 +1312,42 @@ export default function App() {
       {showAbout && (
         <div className="modal-backdrop" onClick={() => setShowAbout(false)}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>
-            <h2>关于 Joplin RS</h2>
+            <h2>About Joplin RS</h2>
             <p>
-              用 Rust + Tauri 2 重写的 Joplin 客户端。数据存储、Markdown
-              渲染、全文搜索、附件读取全部由 Rust 侧完成，WebView 只负责显示与输入。
+              A Joplin client rewritten with Rust and Tauri 2. Data storage, Markdown
+              rendering, full-text search, and attachment reading are handled in Rust;
+              the WebView is used only for display and input.
             </p>
             <dl>
-              <dt>数据源</dt>
-              <dd>WebDAV（唯一来源）</dd>
-              <dt>数据目录</dt>
+              <dt>Data source</dt>
+              <dd>WebDAV (only source)</dd>
+              <dt>Data directory</dt>
               <dd>{stats?.dataDir}</dd>
-              <dt>数据库</dt>
+              <dt>Database</dt>
               <dd>{stats?.workDb}</dd>
-              <dt>数据库大小</dt>
+              <dt>Database size</dt>
               <dd>{((stats?.workDbBytes ?? 0) / 1024 / 1024).toFixed(2)} MB</dd>
-              <dt>内容</dt>
+              <dt>Contents</dt>
               <dd>
-                {stats?.notes} 笔记 · {stats?.folders} 笔记本 ·{" "}
-                {stats?.resources} 附件
+                {stats?.notes} notes · {stats?.folders} notebooks ·{" "}
+                {stats?.resources} attachments
               </dd>
-              <dt>上次同步</dt>
+              <dt>Last sync</dt>
               <dd>
                 {syncStatus?.lastSyncAt
-                  ? new Date(syncStatus.lastSyncAt).toLocaleString("zh-CN")
-                  : "尚未同步"}
+                  ? new Date(syncStatus.lastSyncAt).toLocaleString("en-US")
+                  : "Never synced"}
               </dd>
             </dl>
             <p className="modal-hint">
-              快捷键：Ctrl+N 新建 · Ctrl+S 保存并同步 · Ctrl+F 搜索 · Ctrl+E 切换源码 / 打字机
+              Shortcuts: Ctrl+N New · Ctrl+S Save and sync · Ctrl+F Search · Ctrl+E Toggle source/WYSIWYG
               <br />
-              右键笔记卡片：导出为 PDF · 删除笔记
+              Right-click a note: Export as PDF · Delete note
               <br />
-              回收站：右键笔记可恢复 / 永久删除，右键「回收站」可清空
+              Trash: Right-click a note to restore or permanently delete it; right-click Trash to empty it
             </p>
             <button className="primary-btn" onClick={() => setShowAbout(false)}>
-              关闭
+              Close
             </button>
           </div>
         </div>
@@ -1358,12 +1366,12 @@ export default function App() {
               void createFolder();
             }}
           >
-            <h2>新建笔记本</h2>
+            <h2>New notebook</h2>
             <input
               className="prompt-input"
               autoFocus
               value={folderDraft.title}
-              placeholder="笔记本名称"
+              placeholder="Notebook name"
               onChange={(e) =>
                 setFolderDraft({ ...folderDraft, title: e.target.value })
               }
@@ -1377,14 +1385,14 @@ export default function App() {
                 className="ghost-btn"
                 onClick={() => setFolderDraft(null)}
               >
-                取消
+                Cancel
               </button>
               <button
                 type="submit"
                 className="primary-btn"
                 disabled={!folderDraft.title.trim()}
               >
-                创建
+                Create
               </button>
             </div>
           </form>
@@ -1400,12 +1408,12 @@ export default function App() {
             menu.trash
               ? [
                   {
-                    label: "恢复笔记",
+                    label: "Restore note",
                     icon: "↩",
                     onSelect: () => void restoreNote(menu.note),
                   },
                   {
-                    label: "永久删除笔记",
+                    label: "Delete note permanently",
                     icon: "🗑",
                     danger: true,
                     onSelect: () =>
@@ -1414,12 +1422,12 @@ export default function App() {
                 ]
               : [
                   {
-                    label: "导出为 PDF",
+                    label: "Export as PDF",
                     icon: "⤓",
                     onSelect: () => void exportPdf(menu.note),
                   },
                   {
-                    label: "删除笔记",
+                    label: "Move to Trash",
                     icon: "🗑",
                     danger: true,
                     onSelect: () => setPendingDelete(menu.note),
@@ -1436,13 +1444,13 @@ export default function App() {
           onClose={() => setTrashMenu(null)}
           items={[
             {
-              label: "清空回收站",
+              label: "Empty Trash",
               icon: "🗑︎",
               danger: true,
               onSelect: () => {
                 const count = stats?.trashNotes ?? 0;
                 if (count === 0) {
-                  showNotice("回收站已经是空的");
+                  showNotice("Trash is already empty");
                   return;
                 }
                 setPendingPurge({ kind: "all", count });
@@ -1458,16 +1466,16 @@ export default function App() {
             className="modal confirm-dialog"
             onClick={(e) => e.stopPropagation()}
           >
-            <h2>删除这篇笔记？</h2>
+            <h2>Move this note to Trash?</h2>
             <p>
-              「{pendingDelete.title || "无标题笔记"}」会被移入侧边栏底部的回收站，下次同步时同步到云端；需要时可以在回收站里恢复或永久删除。
+              "{pendingDelete.title || "Untitled note"}" will be moved to Trash and synced to the server. You can restore it or permanently delete it from Trash.
             </p>
             <div className="prompt-actions">
               <button
                 className="ghost-btn"
                 onClick={() => setPendingDelete(null)}
               >
-                取消
+                Cancel
               </button>
               <button
                 className="danger-btn"
@@ -1477,7 +1485,7 @@ export default function App() {
                   void deleteNote(target);
                 }}
               >
-                删除
+                Move to Trash
               </button>
             </div>
           </div>
@@ -1492,23 +1500,23 @@ export default function App() {
           >
             <h2>
               {pendingPurge.kind === "all"
-                ? "清空回收站？"
-                : "永久删除这篇笔记？"}
+                ? "Empty Trash?"
+                : "Permanently delete this note?"}
             </h2>
             <p>
               {pendingPurge.kind === "all"
-                ? `回收站中的 ${pendingPurge.count} 篇笔记会被彻底删除，下次同步时也会从 WebDAV 移除，此操作无法撤销。`
-                : `「${pendingPurge.note.title || "无标题笔记"}」会被彻底删除，下次同步时也会从 WebDAV 移除，此操作无法撤销。`}
+                ? `${pendingPurge.count} note(s) in Trash will be permanently deleted and removed from WebDAV on the next sync. This cannot be undone.`
+                : `"${pendingPurge.note.title || "Untitled note"}" will be permanently deleted and removed from WebDAV on the next sync. This cannot be undone.`}
             </p>
             <div className="prompt-actions">
               <button
                 className="ghost-btn"
                 onClick={() => setPendingPurge(null)}
               >
-                取消
+                Cancel
               </button>
               <button className="danger-btn" onClick={() => void confirmPurge()}>
-                {pendingPurge.kind === "all" ? "清空回收站" : "永久删除"}
+                {pendingPurge.kind === "all" ? "Empty Trash" : "Delete permanently"}
               </button>
             </div>
           </div>
@@ -1517,7 +1525,7 @@ export default function App() {
 
       {printJob && <PrintSheet job={printJob} onReady={handlePrintReady} />}
 
-      {printJob && <div className="pdf-busy">正在生成 PDF…</div>}
+      {printJob && <div className="pdf-busy">Generating PDF…</div>}
     </div>
   );
 }

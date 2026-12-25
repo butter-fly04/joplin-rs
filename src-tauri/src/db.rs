@@ -49,7 +49,7 @@ impl ProfileConfig {
             // comes from there.
             let had_source = raw.contains("\"source\"");
             let parsed = serde_json::from_str::<Self>(&raw)
-                .map_err(|e| Error::msg(format!("profile.json 损坏: {e}")))?;
+                .map_err(|e| Error::msg(format!("profile.json is corrupted: {e}")))?;
             (parsed, had_source)
         } else {
             (
@@ -412,7 +412,7 @@ impl Db {
                 })
             })
             .optional()?
-            .ok_or_else(|| Error::msg("笔记不存在"))?;
+            .ok_or_else(|| Error::msg("Note not found"))?;
         let mut n = note;
         n.tags = self.tags_for_note(id)?;
         Ok(n)
@@ -447,7 +447,7 @@ impl Db {
             params![id, title, body, now],
         )?;
         if changed == 0 {
-            return Err(Error::msg("笔记不存在，保存失败"));
+            return Err(Error::msg("Note not found; save failed"));
         }
         Ok(())
     }
@@ -485,7 +485,7 @@ impl Db {
             |row| row.get(0),
         )?;
         if folders == 0 {
-            return Err(Error::msg("目标笔记本不存在"));
+            return Err(Error::msg("Target notebook not found"));
         }
         let now = now_ms();
         let changed = self.conn.execute(
@@ -494,7 +494,7 @@ impl Db {
             params![id, folder_id, now],
         )?;
         if changed == 0 {
-            return Err(Error::msg("笔记不存在，移动失败"));
+            return Err(Error::msg("Note not found; move failed"));
         }
         Ok(())
     }
@@ -576,7 +576,7 @@ impl Db {
             params![id, now, parent_id],
         )?;
         if changed == 0 {
-            return Err(Error::msg("笔记不在回收站中，恢复失败"));
+            return Err(Error::msg("Note is not in Trash; restore failed"));
         }
         self.conn.execute(
             "DELETE FROM deleted_items WHERE item_id = ?1 AND item_type = 1",
@@ -641,12 +641,12 @@ impl Db {
             )
             .optional()?;
         if deleted.unwrap_or(0) == 0 {
-            return Err(Error::msg("笔记不在回收站中"));
+            return Err(Error::msg("Note is not in Trash"));
         }
         let owned = id.to_string();
         let purged = self.purge_notes(&[owned])?;
         if purged == 0 {
-            return Err(Error::msg("笔记不在回收站中"));
+            return Err(Error::msg("Note is not in Trash"));
         }
         Ok(())
     }
@@ -852,7 +852,7 @@ pub fn base64_decode(text: &str) -> Result<Vec<u8>> {
         if c == b'=' {
             break;
         }
-        let d = digit(c).ok_or_else(|| Error::msg("附件数据不是合法的 base64"))?;
+        let d = digit(c).ok_or_else(|| Error::msg("Attachment data is not valid base64"))?;
         acc = (acc << 6) | d;
         bits += 6;
         if bits >= 8 {

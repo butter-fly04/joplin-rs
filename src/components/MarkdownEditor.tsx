@@ -197,7 +197,7 @@ export default function MarkdownEditor({
         try {
           tags.push(`![](${await createResourceFromFile(file)})`);
         } catch (e) {
-          onErrorRef.current?.(`插入图片失败：${String(e)}`);
+          onErrorRef.current?.(`Failed to insert image: ${String(e)}`);
         }
       }
       if (tags.length === 0) return;
