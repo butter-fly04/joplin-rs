@@ -646,6 +646,49 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent-soft
 .wysiwyg-host .milkdown .milkdown-code-block .cm-scroller {
   font-family: "Cascadia Code", Consolas, monospace; font-size: 13.5px; line-height: 1.55;
 }
+/* Float the code block controls over the top-right corner of the block so
+   they no longer reserve a header row above the code, and right-align them. */
+.wysiwyg-host .milkdown .milkdown-code-block .tools {
+  position: absolute; top: 6px; right: 8px; left: auto;
+  justify-content: flex-end; align-items: center; gap: 6px;
+  padding: 0; margin: 0; z-index: 10;
+}
+.wysiwyg-host .milkdown .milkdown-code-block .tools .language-button {
+  margin-bottom: 0;
+}
+/* Language button and Copy share one shape: 22px tall, 4px radius. Crepe
+   ships Copy as a 24px pill with a larger label, so pin both controls to the
+   same metrics. */
+.wysiwyg-host .milkdown .milkdown-code-block .tools .language-button,
+.wysiwyg-host .milkdown .milkdown-code-block .tools .tools-button-group button {
+  box-sizing: border-box;
+  display: flex; align-items: center; justify-content: center;
+  height: 22px; min-height: 22px;
+  padding: 0 8px;
+  font-family: var(--crepe-font-default);
+  font-size: 12px; font-weight: 600; line-height: 16px;
+}
+.wysiwyg-host .milkdown .milkdown-code-block .tools .language-button { gap: 4px; }
+.wysiwyg-host .milkdown .milkdown-code-block .tools .tools-button-group { gap: 6px; }
+.wysiwyg-host .milkdown .milkdown-code-block .tools .tools-button-group button,
+.wysiwyg-host .milkdown .milkdown-code-block .tools .tools-button-group button:first-child,
+.wysiwyg-host .milkdown .milkdown-code-block .tools .tools-button-group button:last-child {
+  gap: 4px;
+  border-top-left-radius: 4px; border-bottom-left-radius: 4px;
+  border-top-right-radius: 4px; border-bottom-right-radius: 4px;
+}
+/* Copy feedback: light green background with "已复制" for two seconds. */
+.wysiwyg-host .milkdown .milkdown-code-block .tools .tools-button-group button.copied,
+.wysiwyg-host .milkdown .milkdown-code-block .tools .tools-button-group button.copied:hover {
+  background: #e3f4e6;
+  color: #1f6b3a;
+}
+.wysiwyg-host .milkdown .milkdown-code-block .tools .tools-button-group button.copied svg {
+  fill: #1f6b3a;
+}
+/* Keep the language dropdown in step with the app's other menus (13px). */
+.wysiwyg-host .milkdown .milkdown-code-block .language-list-item { font-size: 13px; }
+.wysiwyg-host .milkdown .milkdown-code-block .search-box input { font-size: 13px; }
 /* Same for the table widget, whose default borders are colour-mixed greys. */
 .wysiwyg-host .milkdown .milkdown-table-block :is(th, td) {
   border: 1px solid #dfe2e5; padding: 6px 13px; text-align: left;

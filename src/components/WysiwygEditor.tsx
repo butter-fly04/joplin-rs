@@ -541,6 +541,7 @@ export default function WysiwygEditor({
     let destroyed = false;
     let lastMarkdown = value;
     let observer: MutationObserver | null = null;
+    let copyResetTimer: number | undefined;
     const blobCache = new Map<string, string>();
 
     const crepe = new Crepe({
@@ -553,6 +554,7 @@ export default function WysiwygEditor({
       featureConfigs: {
         [Crepe.Feature.CodeMirror]: {
           theme: [codeSurfaceTheme, syntaxHighlighting(codeSyntax)],
+          copyText: "复制",
         },
         // Crepe's "virtual caret" is an absolutely positioned widget whose
         // top/left are measured once and only refreshed on selection changes
@@ -711,7 +713,34 @@ export default function WysiwygEditor({
       patchJoplinLinks();
     };
 
+    // Copy feedback: Crepe bakes its button label at creation time, so swap
+    // the text node to "已复制" for two seconds after a click, then restore.
+    const copyLabelNode = (btn: HTMLElement) => {
+      for (const node of Array.from(btn.childNodes).reverse()) {
+        if (node.nodeType === 3 && node.textContent?.trim()) {
+          return node;
+        }
+      }
+      return null;
+    };
+    const onCopyClick = (event: MouseEvent) => {
+      const target = event.target as HTMLElement | null;
+      const btn = target?.closest<HTMLButtonElement>(
+        ".milkdown-code-block .copy-button",
+      );
+      if (!btn) return;
+      const label = copyLabelNode(btn);
+      window.clearTimeout(copyResetTimer);
+      btn.classList.add("copied");
+      if (label) label.textContent = "已复制";
+      copyResetTimer = window.setTimeout(() => {
+        btn.classList.remove("copied");
+        if (label) label.textContent = "复制";
+      }, 2000);
+    };
+
     el.addEventListener("click", onClick, true);
+    el.addEventListener("click", onCopyClick);
     void crepe
       .create()
       .then(() => {
@@ -733,7 +762,9 @@ export default function WysiwygEditor({
       cancelled = true;
       ready = false;
       observer?.disconnect();
+      window.clearTimeout(copyResetTimer);
       el.removeEventListener("click", onClick, true);
+      el.removeEventListener("click", onCopyClick);
       if (!destroyed) {
         destroyed = true;
         void crepe.destroy();
